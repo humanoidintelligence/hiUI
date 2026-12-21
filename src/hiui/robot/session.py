@@ -18,7 +18,7 @@ from typing import Any, Callable, Deque, Dict, List, Mapping, Optional, Tuple
 
 import numpy as np
 
-from hiui import monitor
+from hiui.robot import force, monitor
 
 logger = logging.getLogger(__name__)
 
@@ -185,14 +185,25 @@ class Session:
                  overrides: Optional[Mapping[str, Any]] = None,
                  max_speed: float = MAX_SPEED,
                  robot_factory: Optional[Callable[..., Any]] = None,
-                 name: Optional[str] = None) -> None:
+                 name: Optional[str] = None, agent: bool = False) -> None:
         if mode not in MODES:
             raise ValueError(f"mode must be one of {MODES}, got {mode!r}")
         self.config = config
+        #: Connected for agent mode (:mod:`hiui.agent.actions`): the agent takes the robot after
+        #: start, and a preset arm gets end effector control (``ik_note`` says if not).
+        self.agent = bool(agent) and mode == "sim"
+        self.ik_note = ""   # set in _build_sim when the robot is built
         #: The picker's name of the config (``config`` may be the file a plugin name maps to).
         self.name = name or config
-        #: The motion control this session runs (:func:`hiui.motion.active`); the server sets it.
+        #: The motion control this session runs (:func:`hiui.robot.motion.active`); the server sets it.
         self.motion: Optional[str] = None
+        #: How a walking robot starts from standstill (:func:`hiui.robot.motion.locomotion`:
+        #: ``start_speed`` per axis, ``turn_in_place``); ``None``: unknown. The server sets it.
+        self.locomotion: Optional[Dict[str, Any]] = None
+        #: What to use instead when agent mode refuses this robot (it falls without a balance
+        #: controller): ``(config name, "wbc" | "fixed")``; the server sets it
+        #: (``hiui.server._agent_alternative``).
+        self.agent_alternative: Optional[Tuple[str, str]] = None
         self.mode = mode
         self.max_speed = float(max_speed)
         self.overrides = overrides
@@ -200,6 +211,9 @@ class Session:
         self.sim_backend: Optional[str] = None
         self.sim_error = ""
         self._fallback = False  # a toy may replace a MuJoCo build that fails to connect
+        #: Set while the robot has a mink_ik layer hiUI added that has not connected yet:
+        #: (sim options, several bodies), to build it again without the layer.
+        self._ik_sim: Optional[Tuple[Optional[Dict[str, Any]], bool]] = None
         if robot_factory is not None:
             self.robot = robot_factory(config, mode, overrides)
             if mode == "sim":
@@ -222,6 +236,13 @@ class Session:
         self._obs_t = 0.0
         self._target: Optional[np.ndarray] = None  # what the user asked for
         self._sent: Optional[np.ndarray] = None    # what the loop sends, rate-limited
+        # Agent mode's end effector targets (name -> 7-pose, base frame) and when they came;
+        # they lapse like a walk command. Gripper openings (0 closed .. 1 open) stay.
+        self._ee_target: Dict[str, np.ndarray] = {}
+        self._ee_at = 0.0
+        self._ee_active = False
+        self._gripper: Dict[str, float] = {}
+        self._gripper_dirty = False   # a walking robot: an opening not sent yet
         self._calls: Deque[Callable[[], None]] = deque()
         self._lock = threading.Lock()
         self._stop = threading.Event()
@@ -335,14 +356,21 @@ class Session:
         return walk[0][0], walk[0][1], joint_parts
 
     def _build_sim(self, config: str, overrides: Optional[Mapping[str, Any]]) -> Any:
-        """The robot of "sim" mode: MuJoCo when the config can have it, else hiRobot's toy."""
+        """The robot of "sim" mode: MuJoCo when the config can have it, else hiRobot's toy.
+
+        In agent mode a MuJoCo robot (a preset or not) gets a ``mink_ik`` layer when it has
+        none (:func:`ik_plan`), so the agent can move its end effector; why not is ``ik_note``.
+        """
         backend, sim, why = sim_plan(config)
         if backend == "preset":
             self.sim_backend = "mujoco"
-            return _build(config, "sim", overrides)
+            robot = self._build_with_ik(config, overrides, None)
+            return robot if robot is not None else _build(config, "sim", overrides)
         if backend == "mujoco":
             try:
-                robot = _build(config, "sim", overrides, sim=sim)
+                robot = self._build_with_ik(config, overrides, sim)
+                if robot is None:
+                    robot = _build(config, "sim", overrides, sim=sim)
                 self.sim_backend, self._fallback = "mujoco", True
                 return robot
             except Exception as e:  # noqa: BLE001 - run the toy instead, say why
@@ -350,6 +378,42 @@ class Session:
                 logger.warning("%s: no MuJoCo simulation (%s); using the toy body", config, why)
         self.sim_backend, self.sim_error = "toy", why
         return _build(config, "sim", overrides)
+
+    def _build_with_ik(self, config: str, overrides: Optional[Mapping[str, Any]],
+                       sim: Optional[Dict[str, Any]]) -> Any:
+        """Agent mode: the robot with a ``mink_ik`` layer (:func:`ik_plan`), or ``None``
+        (not agent mode, no plan, or it did not build; ``ik_note`` says why). The layer
+        takes its model when it connects; :meth:`_connect_or_fall_back` drops it if that
+        fails (``_ik_sim`` remembers how to build the robot again without it)."""
+        if not self.agent:
+            return None
+        cfg, self.ik_note = ik_plan(config)
+        if cfg is None:
+            return None
+        try:
+            robot = _build(cfg, "sim", overrides, sim=sim)
+        except Exception as e:  # noqa: BLE001 - run it without IK, say why
+            self.ik_note = f"mink_ik did not build: {type(e).__name__}: {e}"
+            logger.warning("%s: %s", config, self.ik_note)
+            return None
+        self._ik_sim = (sim, _body_count(config) > 1)
+        return robot
+
+    def _drop_ik(self, error: Exception) -> None:
+        """The ``mink_ik`` layer did not connect: build the robot again without it."""
+        sim, multi = self._ik_sim
+        self._ik_sim = None
+        # mink_ik says "the robot below is not a MuJoCo simulation" when it finds no model.
+        no_model = "not a MuJoCo simulation" in str(error)
+        self.ik_note = (IK_NO_COMBINED_MODEL if multi and no_model
+                        else f"mink_ik did not connect: {type(error).__name__}: {error}")
+        logger.warning("%s: %s", self.config, self.ik_note)
+        try:
+            self.robot.disconnect()
+        except Exception:  # noqa: BLE001 - it never started
+            pass
+        self.robot = _build(self.config, "sim", self.overrides, sim=sim)
+        self._walk_facts()
 
     # ----------------------------------------------------------------- life cycle
 
@@ -368,10 +432,25 @@ class Session:
             raise self._start_error
         if self.mode == "sim":
             self.claim()
+            if self.agent:
+                from hiui.agent.actions import allowed
+
+                # A robot agent mode refuses (it falls without a balance controller) stays
+                # with the person; the panel says why (hiui.agent.actions.allowed).
+                if not allowed(self):
+                    self.claim_agent()
 
     def _connect_or_fall_back(self) -> None:
         """Connect; a MuJoCo world hiUI turned on itself that fails to start (a model
-        missing joints the config names) is replaced by the toy body, on this thread."""
+        missing joints the config names) is replaced by the toy body, on this thread.
+        A ``mink_ik`` layer hiUI added that fails to connect is dropped first (``ik_note``)."""
+        if self._ik_sim is not None:
+            try:
+                self.robot.connect()
+                self._ik_sim = None
+                return
+            except Exception as e:  # noqa: BLE001 - run it without IK, say why
+                self._drop_ik(e)
         if not self._fallback:
             self.robot.connect()
             return
@@ -428,14 +507,73 @@ class Session:
 
     # ----------------------------------------------------------------- lease
 
-    def claim(self) -> None:
+    def claim(self, name: str = LEASE_NAME, priority: Any = None,
+              envelope: Optional[Mapping[str, Any]] = None) -> None:
+        """Take the robot as ``name`` (``hiui``, or ``hiui-agent`` in agent mode).
+
+        A lease of another name is replaced: the old one is held and released first, or
+        a higher ``priority`` preempts it (a person taking over from the agent).
+        """
         if self.mode == "view":
             raise PermissionError("read-only connection: reconnect in control mode to command")
-        if self.lease is not None and self.lease.active:
+        if self.lease is not None and self.lease.active and self.lease.name == name:
             return
-        self.lease = self.robot.claim(LEASE_NAME, on_preempt=self._preempted)
+        kw: Dict[str, Any] = {"on_preempt": self._preempted}
+        if priority is not None:
+            kw["priority"] = priority
+        if envelope:
+            kw["envelope"] = dict(envelope)
+        old = self.lease
+        # The arbiter refuses an equal or lower priority while a lease is held: give ours
+        # back first then. A higher one preempts it (on_preempt runs, the robot holds).
+        if old is not None and old.active and (priority is None or priority <= old.priority):
+            self._release()
+        self.lease = self.robot.claim(name, **kw)
+        if old is not None and old is not self.lease and old.active:
+            try:
+                old.release()
+            except Exception:  # noqa: BLE001 - preempted already
+                pass
         self.lease_note = ""
         self._align()
+
+    @property
+    def agent_control(self) -> bool:
+        """Whether the agent's lease (``hiui-agent``) holds the robot."""
+        from hiui.agent.actions import LEASE_NAME as AGENT
+
+        return self.has_control and self.lease.name == AGENT
+
+    def claim_agent(self) -> None:
+        """Hand the robot to the agent (agent mode): lease ``hiui-agent``, ``Priority.CALLER``.
+
+        Its envelope allows only the modes agent actions send. On the control thread, like
+        every robot call.
+        """
+        from hirobot import ControlMode, Priority
+
+        from hiui.agent.actions import LEASE_NAME as AGENT
+
+        modes = [m for m in (ControlMode.POSITION, ControlMode.BASE_VELOCITY,
+                             ControlMode.CARTESIAN) if m in tuple(self.robot.action_modes or ())]
+        env = {"allowed_modes": modes} if modes else None
+        self._on_loop(lambda: self.claim(AGENT, Priority.CALLER, env)
+                      if not self.agent_control else None)
+
+    def take_over(self) -> None:
+        """A person takes the robot (from the agent or anyone): ``Priority.TAKEOVER``,
+        lease ``hiui``. The agent is preempted and does not take it back by itself."""
+        from hirobot import Priority
+
+        if self.has_control and self.lease.name == LEASE_NAME:
+            return
+        self._on_loop(lambda: self.claim(LEASE_NAME, Priority.TAKEOVER))
+
+    def _on_loop(self, fn: Callable[[], Any]) -> Any:
+        if (self._thread is not None and self._thread.is_alive()
+                and threading.current_thread() is not self._thread):
+            return self.run_on_loop(fn, timeout=10.0)
+        return fn()
 
     def release(self) -> None:
         """Hold the robot and give the lease back (on the control thread when it runs)."""
@@ -450,6 +588,7 @@ class Session:
         with self._lock:
             self._target = self._sent = None
             self._velocity = self._joint_vel = None
+            self._ee_target = {}
         if lease is not None and lease.active:
             try:
                 lease.hold()
@@ -457,10 +596,13 @@ class Session:
                 lease.release()
 
     def _preempted(self, lease: Any) -> None:
+        if lease is not self.lease:
+            return   # an old lease of ours (the agent's, after a person took over)
         self.lease_note = f"preempted by {lease.preempted_by}"
         with self._lock:
             self._target = self._sent = None
             self._velocity = self._joint_vel = None
+            self._ee_target = {}
 
     @property
     def has_control(self) -> bool:
@@ -558,12 +700,18 @@ class Session:
         with self._lock:
             self._target = self._sent = None
             self._velocity = self._joint_vel = None
+            self._ee_target = {}
 
     def reset(self) -> None:
         """Clear an e-stop (``reset`` on the lease) and line the target up again."""
         if self.mode == "view":
             raise PermissionError("read-only connection")
-        if not self.has_control:
+        if self.agent_control:
+            # A person resets: the robot is theirs from here (lease hiui), and the agent waits
+            # for them to hand it back. Resetting the agent's own lease would give the robot
+            # straight back to it.
+            self.take_over()
+        elif not self.has_control:
             self.claim()
 
         def do() -> None:
@@ -578,6 +726,8 @@ class Session:
         self._need_control()
 
         def do() -> None:
+            with self._lock:
+                self._ee_target = {}   # a walking robot's kept hand targets end here
             self.lease.hold()
             self._read_obs()
             self._align()
@@ -634,6 +784,9 @@ class Session:
             self._walk_tick(period)
             self._read_obs()
             return
+        if self._ee_tick():
+            self._read_obs()
+            return
         action = dq = None
         if self.has_control and not self.estopped:
             with self._lock:
@@ -652,8 +805,109 @@ class Session:
 
             # A velocity-driven joint (Joint.drive) follows dq*; the others get dq* = 0.
             self.lease.send_action(Action(mode=ControlMode.POSITION, joint_target=action,
-                                          joint_velocity=dq))
+                                          joint_velocity=dq, gripper=dict(self._gripper)))
         self._read_obs()
+
+    def _ee_tick(self) -> bool:
+        """Agent mode's end effector command for this tick (control thread); whether it sent.
+
+        With a fresh target: ``CARTESIAN`` (the gripper openings riding along) instead of
+        the joint targets. When it lapses: the joint target becomes the measured pose once,
+        so the arm stays where the move left it.
+        """
+        if not self._ee_active:
+            return False
+        from hirobot import Action, ControlMode
+
+        with self._lock:
+            fresh = bool(self._ee_target) and time.monotonic() - self._ee_at <= VELOCITY_TIMEOUT
+            targets = {k: v.copy() for k, v in self._ee_target.items()} if fresh else None
+        if targets is None or not self.has_control or self.estopped:
+            self._ee_active = False
+            with self._lock:
+                self._ee_target = {}
+            if self.has_control and self._obs is not None:
+                self._read_obs()
+                self._align()
+            return False
+        self.lease.send_action(Action(mode=ControlMode.CARTESIAN, ee_targets=targets,
+                                      gripper=dict(self._gripper)))
+        return True
+
+    def set_ee_target(self, ee: str, pose: Any) -> None:
+        """Agent mode: a pose ``[x, y, z, qx, qy, qz, qw]`` (base frame) for end effector
+        ``ee``, sent as ``CARTESIAN`` while it is repeated within ``VELOCITY_TIMEOUT``.
+
+        A walking robot (a whole-body controller that tracks hand targets, hiWBC's SONIC)
+        keeps the target after that: the controller takes a hand that is no longer
+        commanded back to its rest pose, so the hand stays where the move left it until
+        :meth:`hold` (or a person, an e-stop) clears it. See :meth:`_walk_tick`."""
+        from hirobot import ControlMode
+
+        self._need_control()
+        if not (self.joint_control or self.walking) or ControlMode.CARTESIAN not in tuple(
+                self.robot.action_modes or ()):
+            raise PermissionError("this robot takes no end effector targets (CARTESIAN)")
+        p = np.asarray(pose, dtype=float).reshape(-1)
+        if p.shape != (7,) or not np.all(np.isfinite(p)):
+            raise KeyError("pose must be 7 finite numbers [x, y, z, qx, qy, qz, qw]")
+        with self._lock:
+            self._ee_target[ee] = p
+            self._ee_at = time.monotonic()
+            self._ee_active = True
+
+    def ee_command_pose(self, ee: str) -> Optional[np.ndarray]:
+        """The ``CARTESIAN`` pose the robot tracks for ``ee`` now, in the frame it takes
+        targets in, or ``None`` when that is the measured ``ee_poses`` frame.
+
+        A walking robot's controller may track another point than the one it reports: hiWBC's
+        SONIC tracks a VR point 0.18 m along the wrist link, hiRobot reports the link. Then
+        a move starts from the kept target, else the controller's rest pose (hiWBC
+        ``WbcRobot.controller.cartesian_rest()``), and adds the step to that.
+        """
+        if not self.walking:
+            return None
+        with self._lock:
+            kept = self._ee_target.get(ee)
+        if kept is not None:
+            return kept.copy()
+        ctrl = getattr(self.robot, "controller", None)
+        names = getattr(ctrl, "cartesian_targets", None) or {}
+        try:
+            rest = ctrl.cartesian_rest() if names else {}
+        except Exception:  # noqa: BLE001 - a controller without a rest pose
+            return None
+        pose = rest.get(names.get(ee)) if isinstance(names, Mapping) else None
+        return None if pose is None else np.asarray(pose, dtype=float).copy()
+
+    def clear_ee_target(self) -> None:
+        """End an end effector move now (the next tick lines the joint target up). A
+        walking robot keeps its last target (see :meth:`set_ee_target`)."""
+        with self._lock:
+            self._ee_at = 0.0
+
+    def set_gripper(self, ee: str, value: float) -> None:
+        """A gripper opening (0 closed .. 1 open) for ``ee``, sent with every command from
+        now on (joint targets or end effector targets). A walking robot gets it with its
+        next command, or alone when nothing else is sent (hiWBC passes ``Action.gripper``
+        to the robot under the controller, d91a014)."""
+        self._need_control()
+        if not (self.joint_control or self.walking):
+            raise PermissionError("the whole-body controller drives this robot's joints")
+        v = float(value)
+        if not np.isfinite(v):
+            raise KeyError("gripper value must be a finite number 0 .. 1")
+        with self._lock:
+            self._gripper[ee] = min(1.0, max(0.0, v))
+            self._gripper_dirty = True
+
+    def gripper_command(self, ee: str, default: Optional[float] = None) -> Optional[float]:
+        """The opening last commanded for ``ee`` (:meth:`set_gripper`), else ``default``
+        (the reading, for one not commanded yet). A step opens from here: a gripper closed on
+        an object reads more open than it is commanded."""
+        with self._lock:
+            v = self._gripper.get(ee)
+        return default if v is None else float(v)
 
     def _walk_tick(self, period: float) -> None:
         """One tick of a walking robot (control thread).
@@ -665,6 +919,12 @@ class Session:
         still moving: ``BASE_VELOCITY`` with only their targets. Otherwise nothing is sent,
         and a simulated robot gets ``idle_step()`` so its world, and a running layer skill,
         keep going.
+
+        Agent mode's hand targets (:meth:`set_ee_target`): ``CARTESIAN`` every tick while
+        there are any, the walk command and the free joints riding along, so the controller
+        keeps the hands there (it takes them back to rest when they are no longer sent).
+        Gripper openings (:meth:`set_gripper`) ride along on every command; a new one with
+        nothing else to send goes alone, as ``BASE_VELOCITY`` without ``base_velocity``.
         """
         from hirobot import Action, ControlMode
 
@@ -683,13 +943,23 @@ class Session:
                     direct = self._sent[self._direct_idx].copy()
                     if v is None and np.array_equal(direct, before):
                         direct = None   # standing and the free joints are where they go
+                ee = {k: p.copy() for k, p in self._ee_target.items()}
+                grip = dict(self._gripper)
+                grip_new, self._gripper_dirty = self._gripper_dirty, False
             if self.walk_part is not None:
                 sent = self._send_parts(v, direct)
             else:
                 kw: Dict[str, Any] = {}
                 if direct is not None:
                     kw = {"joint_names": list(self.direct_joints), "joint_target": direct}
-                if v is not None:
+                if grip:
+                    kw["gripper"] = grip
+                if ee:
+                    self.lease.send_action(Action(mode=ControlMode.CARTESIAN, ee_targets=ee,
+                                                  base_velocity=v, **kw))
+                    self._was_walking = v is not None
+                    sent = True
+                elif v is not None:
                     self.lease.send_action(Action(mode=ControlMode.BASE_VELOCITY,
                                                   base_velocity=v, **kw))
                     self._was_walking = sent = True
@@ -697,9 +967,10 @@ class Session:
                     self._was_walking = False
                     self.lease.hold()       # the walk ended: stand
                     sent = True
-                elif kw:
-                    # Standing: free joints alone. hiWBC (d1609ec) takes BASE_VELOCITY
-                    # without base_velocity as "update the free joints, keep the reference".
+                elif direct is not None or grip_new:
+                    # Standing: free joints (or a gripper) alone. hiWBC (d1609ec) takes
+                    # BASE_VELOCITY without base_velocity as "update the free joints, keep
+                    # the reference".
                     self.lease.send_action(Action(mode=ControlMode.BASE_VELOCITY, **kw))
                     sent = True
         if not sent and getattr(self.robot, "simulated", False):
@@ -854,7 +1125,10 @@ class Session:
             "t": self._obs_t, "loop_hz": round(self.loop_hz, 1),
             "control_hz": self.hz, "obs_age": time.time() - self._obs_t,
             "sources": self._sources,
-            "control": self.has_control, "lease_note": self.lease_note,
+            # control: some lease of this page holds the robot; agent_control: that lease is
+            # the agent's (a person's controls take over first, they do not write into it).
+            "control": self.has_control, "agent_control": self.agent_control,
+            "lease_note": self.lease_note,
             "estopped": self.estopped, "error": self.last_error,
             "target": target, "sent": sent,
             "velocity": None if self._velocity is None else [float(x) for x in self._velocity],
@@ -877,8 +1151,21 @@ class Session:
             cameras=sorted(obs.images),
             depth=sorted(getattr(obs, "depth", None) or {}),
             extra=_extra(getattr(obs, "extra", None)),
+            # Force and tactile readings in the live monitor's shape (hiui.robot.force).
+            **force.readings(obs, self._force_sensors()),
         )
         return out
+
+    def _force_sensors(self) -> List[Dict[str, Any]]:
+        """The robot's force sensors as the page lists them (cached: the embodiment is fixed)."""
+        robot = self.robot
+        if getattr(self, "_force_for", None) is not robot:
+            try:
+                sensors = getattr(robot.embodiment, "force_sensors", None) or []
+            except Exception:  # noqa: BLE001 - a robot that cannot say: no sensors
+                sensors = []
+            self._force_list, self._force_for = force.declare(sensors), robot
+        return self._force_list
 
     def status(self) -> Dict[str, Any]:
         """The robot's health, freshness of each source and the alerts, from the caches.
@@ -913,10 +1200,79 @@ class Session:
                         "call": e.call, "detail": e.detail, "parts": e.parts})
         return out
 
+    def _joint_slides(self) -> Dict[str, bool]:
+        """Joint name -> whether it slides, from the simulation's MuJoCo model (a joint is
+        ``name`` or ``name_joint`` there, as in :mod:`hiui.robot.model3d`); empty without a model
+        (the toy body, hardware). Cached per robot object: the robot may be rebuilt."""
+        key = id(self.robot)
+        cached = getattr(self, "_slides", None)
+        if cached is not None and cached[0] == key:
+            return cached[1]
+        out: Dict[str, bool] = {}
+        m = getattr(self.robot, "model", None)
+        if m is not None and hasattr(m, "jnt_type"):
+            try:
+                import mujoco
+
+                types = {m.joint(i).name: int(m.jnt_type[i]) for i in range(m.njnt)}
+                hinge, slide = int(mujoco.mjtJoint.mjJNT_HINGE), int(mujoco.mjtJoint.mjJNT_SLIDE)
+                for n in self.joint_names:
+                    t = types.get(n, types.get(n + "_joint"))
+                    if t in (hinge, slide):
+                        out[n] = t == slide
+            except Exception:  # noqa: BLE001 - no types: the limit span decides (hiui.agent.actions)
+                out = {}
+        self._slides = (key, out)
+        return out
+
+    def falls_unbalanced(self) -> bool:
+        """Whether the simulated robot stands free with nothing to balance it, so it falls:
+        its MuJoCo model has a free joint on a body with jointed links below it (a floating
+        base the simulation does not weld; a loose object on a table, a free body with no
+        joints below, does not count) and no whole-body controller walks it (``walking``: a
+        ``wbc`` layer). PD on the
+        joints alone does not balance a legged or wheeled robot; the presets that say so in
+        their comments (pm01, Beni, RP1, ...) are on the floor within 2 s. Cached per robot
+        object; ``False`` without a model (the toy body, hardware)."""
+        if self.mode != "sim" or self.walking:
+            return False
+        key = id(self.robot)
+        cached = getattr(self, "_falls", None)
+        if cached is not None and cached[0] == key:
+            return cached[1]
+        m = getattr(self.robot, "model", None)
+        falls = False
+        if m is not None and hasattr(m, "jnt_type"):
+            try:
+                import mujoco
+
+                free = int(mujoco.mjtJoint.mjJNT_FREE)
+                parent = [int(b) for b in m.body_parentid]
+
+                def below(body: int, top: int) -> bool:
+                    while body > 0:
+                        if body == top:
+                            return True
+                        body = parent[body]
+                    return False
+
+                floating = [int(m.jnt_bodyid[j]) for j, t in enumerate(m.jnt_type)
+                            if int(t) == free]
+                falls = any(int(m.jnt_bodyid[j]) != top and below(int(m.jnt_bodyid[j]), top)
+                            for top in floating for j in range(m.njnt))
+            except Exception:  # noqa: BLE001 - no model to say: not refused
+                falls = False
+        self._falls = (key, falls)
+        return falls
+
     def describe(self) -> Dict[str, Any]:
         """Static facts for the UI: joints, parts, cameras, skills, modes."""
         emb = self.robot.embodiment
-        joints = [{"name": j.name, "limit": list(j.position_limit) if j.position_limit else None}
+        slides = self._joint_slides()
+        # ``slide``: the joint slides (m) rather than turns (rad), from the MuJoCo model;
+        # absent when there is no model to say.
+        joints = [{"name": j.name, "limit": list(j.position_limit) if j.position_limit else None,
+                   **({"slide": slides[j.name]} if j.name in slides else {})}
                   for j in emb.joints]
         parts = {path or "(root)": {"joints": list(p.joints), "cameras": p.cameras,
                                     "end_effectors": p.end_effectors, "children": p.children}
@@ -937,6 +1293,8 @@ class Session:
             "depth_cameras": [c.name for c in emb.cameras if getattr(c, "depth", False)],
             "cameras_with_depth": list(self._depth_seen),
             "end_effectors": [e.name for e in emb.end_effectors],
+            # Force / torque and tactile sensors (hiRobot ForceSensor; hiui.robot.force).
+            "force_sensors": self._force_sensors(),
             "action_modes": [getattr(m, "value", str(m))
                              for m in getattr(self.robot, "action_modes", ())],
             "skills": skills, "simulated": bool(getattr(self.robot, "simulated", False)),
@@ -948,6 +1306,9 @@ class Session:
             # Joints driven by velocity (wheels) in joint control: name -> slider limit (rad/s).
             "velocity_joints": dict(self.velocity_joints),
             "velocity_limits": [[float(lo), float(hi)] for lo, hi in self.velocity_limits],
+            "locomotion": self.locomotion,
+            # Agent mode (hiui.agent.actions): connected for it, and why an arm has no IK.
+            "agent": self.agent, "ik_note": self.ik_note,
         }
 
 
@@ -982,7 +1343,109 @@ def sim_plan(config: str) -> Tuple[str, Optional[Dict[str, Any]], str]:
     return "mujoco", {"fixed_base": [p for p, f in bodies if f.get("floating_base")]}, ""
 
 
-def _build(config: str, mode: str, overrides: Optional[Mapping[str, Any]],
+#: ``ik_note`` when the IK layer of a robot with several bodies finds no model: hiRobot
+#: builds it as a ``RobotAssembly``, which (hiRobot main 737f049) does not expose the
+#: simulation world's combined MuJoCo model that ``mink_ik`` solves on.
+IK_NO_COMBINED_MODEL = ("no end effector moves: hiRobot does not expose the combined MuJoCo "
+                        "model of a multi-body robot yet")
+
+
+def ik_plan(config: str) -> Tuple[Optional[Dict[str, Any]], str]:
+    """``(config dict with a mink_ik layer, "")`` for agent mode, or ``(None, why not)``.
+
+    For a simulated robot whose layers do not already take ``CARTESIAN`` (no ``mink_ik``
+    and no ``wbc``), with ``mink`` installed (``hirobot[ik]``, Python >= 3.11): a preset, or
+    a config whose bodies MuJoCo loads (:func:`sim_plan`). One layer at the root for every
+    end effector, also when the robot has several bodies (two arms): their joints do not
+    overlap, so one solve moves each arm on its own. The layer's model is the simulated
+    robot's own (``inner.model``; with several bodies, the simulation world's combined model,
+    its names prefixed with each body's node: ``left/fr3_link7``).
+
+    IK frames: the end effectors' own ``frame`` when any has one. Else from the bodies'
+    tool mounts (:func:`_mount_frames`).
+    """
+    from hirobot.loading.config import load_config
+    from hirobot.loading.tree import DeviceSpec, load_robot
+
+    try:
+        import mink  # noqa: F401
+    except ImportError:
+        return None, "no end effector moves: mink is not installed (pip install 'hirobot[ik]', Python >= 3.11)"
+    try:
+        spec = load_robot(config)
+        loaded = dict(load_config(config))
+    except Exception as e:  # noqa: BLE001
+        return None, f"no end effector moves: {type(e).__name__}: {e}"
+    bodies = [(p, d) for p, d in spec.root.walk()
+              if isinstance(d, DeviceSpec) and d.kind == "body"]
+    if not bodies:
+        return None, "no end effector moves: the robot has no body"
+    for path, d in bodies:
+        model = d.fields.get("model") or {}
+        if not (model.get("mjcf") or model.get("urdf")):
+            return None, f"no end effector moves: {path} has no model MuJoCo loads"
+    layers = list(loaded.get("layers") or [])
+    if any(isinstance(x, Mapping) and x.get("type") in ("mink_ik", "wbc") for x in layers):
+        return None, ""
+    ees = spec_end_effectors(config)
+    if not ees:
+        return None, "no end effector moves: the robot has no end effector"
+    layer: Dict[str, Any] = {"type": "mink_ik"}
+    if not any(e.frame is not None for e in ees):
+        frames = _mount_frames(bodies, [e.name for e in ees])
+        if not frames:
+            return None, "no end effector moves: no end effector has a frame"
+        layer["frames"] = frames
+    loaded["layers"] = layers + [layer]
+    return loaded, ""
+
+
+def _mount_frames(bodies: List[Tuple[str, Any]], ees: List[str]) -> Dict[str, Dict[str, str]]:
+    """IK frames from tool mounts, for end effectors without a ``frame`` (all of them in
+    hiRobot main 737f049; hiRobot is filling them in).
+
+    An end effector goes with the body in its node (``left/ee`` with ``left/body``). When
+    that body has one end effector and one mount that is not a camera (UR5e: ``flange`` on
+    ``wrist_3_link``), the frame is the mount's link, prefixed with the node as in the
+    simulation world (``right/wrist_3_link``). End effectors without one are left out.
+    """
+    from hirobot.loading.tree import SEP
+
+    def node(path: str) -> str:
+        return path.rsplit(SEP, 1)[0] + SEP if SEP in path else ""
+
+    frames: Dict[str, Dict[str, str]] = {}
+    for path, d in bodies:
+        prefix = node(path)
+        mine = [e for e in ees if node(e) == prefix]
+        tools = [v for k, v in (d.fields.get("mounts") or {}).items()
+                 if "camera" not in k and isinstance(v, Mapping) and v.get("link")]
+        if len(mine) == 1 and len(tools) == 1:
+            frames[mine[0]] = {"name": prefix + str(tools[0]["link"]), "type": "body"}
+    return frames
+
+
+def _body_count(config: str) -> int:
+    from hirobot.loading.tree import DeviceSpec, load_robot
+
+    try:
+        spec = load_robot(config)
+    except Exception:  # noqa: BLE001
+        return 0
+    return sum(1 for _, d in spec.root.walk() if isinstance(d, DeviceSpec) and d.kind == "body")
+
+
+def spec_end_effectors(config: str) -> List[Any]:
+    """The end effectors of ``config``'s embodiment (none when it does not load)."""
+    from hirobot import load_embodiment
+
+    try:
+        return list(load_embodiment(config).end_effectors)
+    except Exception:  # noqa: BLE001
+        return []
+
+
+def _build(config: Any, mode: str, overrides: Optional[Mapping[str, Any]],
            sim: Optional[Dict[str, Any]] = None) -> Any:
     if mode == "view":
         from hirobot.sim.view import open_read_only

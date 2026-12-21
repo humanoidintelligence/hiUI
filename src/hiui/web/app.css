@@ -15,6 +15,7 @@
   --shadow: #0008; --shadow-lg: #000a; --backdrop: #000a;
   --sky: #2b4a78; --ground: #5a4632; --horizon-line: #fff;
   --chart-grid: #2a313b; --chart-text: #8b95a3; --chart-target: #f0a33a; --chart-actual: #4f8cff;
+  --force-x: #e5534b; --force-y: #57ab5a; --force-z: #4f8cff;
   /* Chart series, in this order (ov charts and their legends). Validated as a categorical set:
      adjacent CVD dE >= 8.4, normal-vision dE >= 19.3, all >= 3:1 on --panel2. */
   --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500;
@@ -32,19 +33,20 @@
   --shadow: #1a1f2729; --shadow-lg: #1a1f2733; --backdrop: #1a1f2766;
   --sky: #8fb4e3; --ground: #c2a27e; --horizon-line: #fff;
   --chart-grid: #d5dae1; --chart-text: #525b68; --chart-target: #b86200; --chart-actual: #1f5bd0;
+  --force-x: #c4302b; --force-y: #2f7d32; --force-z: #1f5bd0;
   /* Chart series: the same eight hues stepped for light (adjacent CVD dE >= 9.1). Some sit
      under 3:1 on --panel2, so every chart has a legend with live values. */
   --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100;
   --s5: #e87ba4; --s6: #008300; --s7: #6250d6; --s8: #e34948;
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 14px/1.5 var(--font); }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 15px/1.5 var(--font); }
 button, input { font: inherit; color: inherit; }
 .muted { color: var(--muted); }
 .spacer { flex: 1; }
 h1 { font-size: 20px; margin: 0; font-weight: 600; }
 h2 { font-size: 17px; margin: 0 0 4px; }
-h3 { font-size: 13px; margin: 0 0 10px; color: var(--muted); font-weight: 500; text-transform: none; }
+h3 { font-size: 14px; margin: 0 0 10px; color: var(--muted); font-weight: 500; text-transform: none; }
 
 /* ---------------------------------------------------------------- top bar */
 .topbar { height: 56px; display: flex; align-items: center; gap: 14px; padding: 0 16px;
@@ -59,7 +61,7 @@ h3 { font-size: 13px; margin: 0 0 10px; color: var(--muted); font-weight: 500; t
 .robot-pill:hover { border-color: var(--line-strong); }
 .robot-pill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
 .robot-pill.live .dot { background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 20%, transparent); }
-.mode-tag { font-size: 12px; padding: 1px 8px; border-radius: 99px; display: none; }
+.mode-tag { font-size: 13px; padding: 1px 8px; border-radius: 99px; display: none; }
 .mode-tag.sim { display: inline; background: color-mix(in srgb, var(--sim) 13%, transparent); color: var(--sim); }
 .mode-tag.view { display: inline; background: color-mix(in srgb, var(--view) 13%, transparent); color: var(--view); }
 .mode-tag.control { display: inline; background: color-mix(in srgb, var(--ctl) 13%, transparent); color: var(--ctl); }
@@ -85,7 +87,7 @@ body:not(.has-session) .tb-sep { display: none; }
 body:not(.has-session) .tb-health { display: none; }
 .tb-health .tbh { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 34px;
   padding: 0 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel2);
-  color: var(--text); font-size: 13px; line-height: 1; white-space: nowrap; }
+  color: var(--text); font-size: 14px; line-height: 1; white-space: nowrap; }
 .tb-health .tbh svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7;
   stroke-linecap: round; stroke-linejoin: round; flex: none; color: var(--muted); }
 .tb-health .tbh b { font-weight: 500; }
@@ -94,7 +96,7 @@ body:not(.has-session) .tb-health { display: none; }
 /* Language and theme toggles: small square-ish buttons, shown on every screen size. */
 .tb-toggle { flex: none; display: inline-flex; align-items: center; justify-content: center; height: 34px;
   min-width: 36px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel2);
-  color: var(--text); font-size: 13px; line-height: 1; cursor: pointer; white-space: nowrap; }
+  color: var(--text); font-size: 14px; line-height: 1; cursor: pointer; white-space: nowrap; }
 .tb-toggle:hover { border-color: var(--accent); }
 .tb-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .tb-toggle svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8;
@@ -102,7 +104,7 @@ body:not(.has-session) .tb-health { display: none; }
 /* Top-bar menus (account, and the robot pill's switch/disconnect). */
 .menu-wrap { position: relative; }
 .nav-connect { height: 34px; display: flex; align-items: center; gap: 6px; }
-.caret { display: none; font-size: 10px; color: var(--muted); }
+.caret { display: none; font-size: 11px; color: var(--muted); }
 body.has-session .caret { display: inline; }
 .menu { display: none; position: absolute; right: 0; top: calc(100% + 6px); min-width: 150px; padding: 5px; z-index: 40;
   background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 28px var(--shadow-lg); }
@@ -120,24 +122,25 @@ body.has-session .caret { display: inline; }
 .estop-ring { width: 24px; height: 24px; border-radius: 50%; border: 3px solid var(--on-accent); background: var(--estop-ring); }
 
 /* ---------------------------------------------------------------- buttons */
-.btn { height: 32px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--line);
+.btn { height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--line);
   background: var(--panel2); cursor: pointer; white-space: nowrap; }
 .btn:hover:not(:disabled) { border-color: var(--accent); }
 .btn:disabled { opacity: .4; cursor: not-allowed; }
-.btn.small { height: 28px; padding: 0 10px; font-size: 13px; }
+.btn.small { height: 32px; padding: 0 12px; font-size: 14px; }
 .btn.ghost { background: transparent; }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .btn.danger { background: var(--danger); border-color: var(--danger); color: var(--on-accent); }
 
 /* ---------------------------------------------------------------- layout */
-.layout { display: flex; height: calc(100% - 56px - 30px); }
-/* Side nav (wider than a phone): a 64px icon rail, each item its icon with the short label
-   under it. 64px leaves room for 5-6 letter labels at 11px ("Skills"); the group heading is
+.layout { display: flex; height: calc(100% - 56px - 32px); }
+/* Side nav (wider than a phone): a 72px icon rail, each item its icon with the short label
+   under it. 72px leaves room for 6-7 letter labels at 12px ("hiBench"); the group heading is
    dropped. The phone block turns the same links into the bottom tab bar. */
-.sidenav { width: 64px; flex: none; padding: 8px 6px; background: var(--panel); border-right: 1px solid var(--line);
+.sidenav { width: 72px; flex: none; padding: 8px 6px; background: var(--panel); border-right: 1px solid var(--line);
   display: flex; flex-direction: column; gap: 2px; }
 .sidenav a { padding: 8px 0; border-radius: 8px; cursor: pointer; color: var(--muted); user-select: none;
-  display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; line-height: 1.2; }
+  display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 12px; line-height: 1.2; }
+.sidenav a[hidden] { display: none; }
 .sidenav a i { display: block; width: 22px; height: 22px; }
 .sidenav a svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8;
   stroke-linejoin: round; stroke-linecap: round; }
@@ -158,17 +161,17 @@ main { flex: 1; overflow: auto; padding: 22px 26px; }
 .page-head p { margin: 4px 0 0; }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; }
 .span2 { grid-column: span 2; }
-input:not([type]) , input[type=number], input[type=text], input[type=password] { height: 32px; padding: 0 10px; border-radius: 8px;
+input:not([type]) , input[type=number], input[type=text], input[type=password] { height: 36px; padding: 0 10px; border-radius: 8px;
   border: 1px solid var(--line); background: var(--panel2); outline: none; }
 input:focus { border-color: var(--accent); }
 
 /* ---------------------------------------------------------------- status bar */
-.statusbar { height: 30px; display: flex; gap: 18px; align-items: center; padding: 0 16px; font-size: 12px;
+.statusbar { height: 32px; display: flex; gap: 18px; align-items: center; padding: 0 16px; font-size: 13px;
   color: var(--muted); background: var(--panel); border-top: 1px solid var(--line); }
 .statusbar .err { color: var(--danger); max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .statusbar #sb-stall:empty { display: none; }
 .sb-alerts { display: none; align-items: center; gap: 5px; height: 20px; padding: 0 8px; border-radius: 99px;
-  border: 1px solid var(--line); background: var(--panel2); color: var(--warn); font-size: 12px; cursor: pointer; }
+  border: 1px solid var(--line); background: var(--panel2); color: var(--warn); font-size: 13px; cursor: pointer; }
 .sb-alerts.show { display: inline-flex; }
 .sb-alerts.red { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 40%, transparent); }
 .sb-alerts .adot, .al .adot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; }
@@ -180,14 +183,18 @@ input:focus { border-color: var(--accent); }
 .seg button { border: 0; background: transparent; padding: 0 14px; cursor: pointer; }
 .seg button.on { background: var(--panel2); color: var(--accent); }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+/* The benchmark section under the robot cards (index.html #connect-bench), past a line. */
+.connect-bench { margin-top: 28px; padding-top: 22px; border-top: 1px solid var(--line); }
+.connect-bench > p { margin: 4px 0 16px; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 16px;
   cursor: pointer; transition: border-color .15s, transform .15s; display: flex; flex-direction: column; gap: 8px; }
 .card:hover { border-color: var(--accent); transform: translateY(-1px); }
 .card .glyph { width: 44px; height: 44px; border-radius: 10px; background: var(--panel2); display: grid;
   place-items: center; font-size: 22px; }
 .card .name { font-weight: 600; overflow-wrap: anywhere; }
+.card .cat { color: var(--muted); font-size: 13px; }
 .card .meta { display: flex; flex-wrap: wrap; gap: 6px; }
-.chip { font-size: 12px; padding: 1px 8px; border-radius: 99px; background: var(--panel2); color: var(--muted); }
+.chip { font-size: 13px; padding: 1px 8px; border-radius: 99px; background: var(--panel2); color: var(--muted); }
 .chip.sim { color: var(--sim); background: color-mix(in srgb, var(--sim) 10%, transparent); }
 .card.err { opacity: .5; cursor: default; }
 
@@ -226,10 +233,14 @@ a.part:hover { border-color: var(--accent); }
 .chart-panel h3 { display: flex; align-items: baseline; gap: 6px; margin-bottom: 4px; min-width: 0; }
 #chart-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 #chart { display: block; width: 100%; height: 120px; }
-.legend { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); margin-top: 6px; }
+.legend { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); margin-top: 6px; }
 .sw { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
 .sw.meas { background: var(--chart-actual); } .sw.tgt { background: var(--chart-target); }
 /* At most two cards a row (a left limb beside its right twin), one below 2 x 360 px. */
+.grips { margin-bottom: 8px; }
+.grips .grow { display: grid; align-items: center; gap: 8px; padding: 3px 0;
+  grid-template-columns: minmax(60px, 9em) auto minmax(80px, 1fr) auto 5ch; }
+.grips .gl { font-size: 12px; }
 #joint-groups { display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, max(360px, calc((100% - 12px) / 2))), 1fr));
   gap: 12px; align-items: start; min-width: 0; }
@@ -242,18 +253,18 @@ a.part:hover { border-color: var(--accent); }
   color: var(--text); font-weight: 600; user-select: none; list-style: none; }
 .jgroup summary::-webkit-details-marker { display: none; }
 .jgroup summary b { font-weight: 600; }
-.jgroup summary .caret { color: var(--muted); font-size: 11px; width: 10px; transition: transform .15s; }
+.jgroup summary .caret { color: var(--muted); font-size: 12px; width: 10px; transition: transform .15s; }
 .jgroup[open] summary .caret { transform: rotate(90deg); }
 .jgroup summary .sep { color: var(--muted); }
 .jgroup summary .n { font-variant-numeric: tabular-nums; }
-.jhead { display: grid; grid-template-columns: var(--jcols); gap: 8px; padding: 0 8px 2px; font-size: 11px;
+.jhead { display: grid; grid-template-columns: var(--jcols); gap: 8px; padding: 0 8px 2px; font-size: 12px;
   color: var(--muted); }
 .jhead .num { text-align: right; white-space: nowrap; }
 .jrow { display: grid; grid-template-columns: var(--jcols); gap: 8px; align-items: center;
   padding: 3px 8px; border-radius: 6px; min-width: 0; }
 .jrow:hover, .jrow.sel { background: var(--panel2); }
-.jrow .jn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; font-size: 13px; }
-.jrow .num { text-align: right; font-variant-numeric: tabular-nums; font-size: 13px; white-space: nowrap; }
+.jrow .jn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; font-size: 14px; }
+.jrow .num { text-align: right; font-variant-numeric: tabular-nums; font-size: 14px; white-space: nowrap; }
 .jrow .vel { color: var(--muted); }
 .track { position: relative; height: 26px; }
 .track .bar { position: absolute; top: 11px; left: 0; right: 0; height: 4px; border-radius: 2px; background: var(--line); }
@@ -267,18 +278,18 @@ a.part:hover { border-color: var(--accent); }
 .track input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: var(--warn); border: 0; }
 .track input[type=range]:disabled::-webkit-slider-thumb { background: transparent; border-color: transparent; }
 .track input[type=range]:disabled::-moz-range-thumb { background: transparent; }
-.track .unknown { position: absolute; right: 0; top: -6px; font-size: 10px; color: var(--muted); }
+.track .unknown { position: absolute; right: 0; top: -6px; font-size: 11px; color: var(--muted); }
 
 /* ---------------------------------------------------------------- cameras / skills / safety */
 .cams { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 14px; max-width: 1400px; }
-.cam .cap { display: flex; justify-content: space-between; margin-top: 6px; color: var(--muted); font-size: 12px; }
+.cam .cap { display: flex; justify-content: space-between; margin-top: 6px; color: var(--muted); font-size: 13px; }
 /* An RGB-D camera: colour and depth side by side, a full row wide; the depth view has its
    colour scale and the nearest / farthest reading under it. */
 .cam.rgbd { grid-column: 1 / -1; }
 .cam-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: start; }
 .cam-col { min-width: 0; }
 @media (max-width: 700px) { .cam-pair { grid-template-columns: 1fr; } }
-.depth-bar { margin-top: 6px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.depth-bar { margin-top: 6px; font-size: 13px; font-variant-numeric: tabular-nums; }
 .depth-scale { display: flex; align-items: center; gap: 6px; color: var(--muted); }
 /* OpenCV's COLORMAP_TURBO at 0, 1/8, ... 1: the server's colours for near .. far. */
 .depth-scale i { flex: 1; height: 8px; border-radius: 4px; background: linear-gradient(90deg,
@@ -298,9 +309,9 @@ a.part:hover { border-color: var(--accent); }
 .m3d-reset svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8;
   stroke-linecap: round; stroke-linejoin: round; }
 .m3d-msg { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 6px; align-items: center;
-  justify-content: center; padding: 12px; text-align: center; font-size: 13px; }
-.m3d-why { font-size: 12px; opacity: .85; overflow-wrap: anywhere; }
-.m3d-detail { font-family: ui-monospace, monospace; font-size: 11px; max-width: 100%; }
+  justify-content: center; padding: 12px; text-align: center; font-size: 14px; }
+.m3d-why { font-size: 13px; opacity: .85; overflow-wrap: anywhere; }
+.m3d-detail { font-family: ui-monospace, monospace; font-size: 12px; max-width: 100%; }
 /* Overview media region: a Zoom-style stage + rail. .ov-stagewrap holds the big stage and the
    thumbnail rail; tiles (.ov-tile) move between them. It is a grid so the control dock can share
    the stage's cell (row 1) and sit at its bottom-right; the side column (rail, info) follows. */
@@ -319,10 +330,10 @@ a.part:hover { border-color: var(--accent); }
 .ov-stage.cam .ov-tile img { object-position: left center; }
 /* Caption floats over the stage, naming the source (and, for 3D, how to drive it). */
 .ov-stage-cap { position: absolute; left: 12px; bottom: 10px; display: flex; align-items: center;
-  gap: 8px; padding: 4px 4px 4px 10px; border-radius: 8px; font-size: 13px; pointer-events: none;
+  gap: 8px; padding: 4px 4px 4px 10px; border-radius: 8px; font-size: 14px; pointer-events: none;
   background: color-mix(in srgb, var(--panel) 72%, transparent); backdrop-filter: blur(4px); }
 .ov-stage-cap:not(:has(.ov-cap-reset)) { padding-right: 10px; }
-.ov-stage-cap .muted { font-size: 12px; }
+.ov-stage-cap .muted { font-size: 13px; }
 /* A depth view on the stage: the colour scale and readout sit in the caption, after the name. */
 .ov-stage-cap:has(.depth-bar) { max-width: calc(100% - 24px); }
 .ov-stage-cap:has(.depth-bar) b { white-space: nowrap; }
@@ -332,10 +343,27 @@ a.part:hover { border-color: var(--accent); }
    on the home page. */
 .ov-cap-reset { pointer-events: auto; display: inline-flex; align-items: center; gap: 4px; height: 24px;
   padding: 0 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel2);
-  color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
+  color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
 .ov-cap-reset:hover { border-color: var(--accent); color: var(--accent); }
 .ov-cap-reset svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; }
 #page-overview .m3d-reset { display: none; }
+/* Force and tactile view (web/force.js): a canvas filling its tile, on the stage or a thumbnail. */
+.ov-force { background: var(--panel); }
+.force-view { position: relative; flex: 1; display: flex; width: 100%; height: 100%; min-height: 0; }
+.force-view canvas { width: 100%; height: 100%; display: block; }
+.ov-stage.force .force-view { min-height: 300px; padding-bottom: 44px; }
+.force-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  padding: 8px; text-align: center; color: var(--muted); font-size: 13px; }
+.ov-thumb .force-empty { font-size: 11px; padding-bottom: 18px; }
+/* Its options: a button in the stage caption, the menu opening above it. */
+.force-opts { position: relative; pointer-events: auto; }
+.force-menu { position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 30; min-width: 240px;
+  max-height: 60vh; overflow: auto; padding: 8px 12px; display: flex; flex-direction: column; gap: 2px;
+  box-shadow: 0 8px 24px var(--shadow-lg, rgba(0,0,0,.3)); }
+.force-menu h4 { margin: 8px 0 2px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.force-menu h4:first-child { margin-top: 0; }
+.force-opt { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 3px 0; cursor: pointer; }
+.force-menu p { margin: 4px 0 0; font-size: 12px; max-width: 260px; }
 /* Rail of thumbnails: each a button that promotes its source onto the stage. */
 .ov-rail { display: flex; gap: 8px; }
 .ov-rail.empty { display: none; }
@@ -346,8 +374,8 @@ a.part:hover { border-color: var(--accent); }
    scrolls away with the list, and the group cards stack in one column. */
 .ov-jhost { margin-top: 14px; }
 .ov-info .page-head.row { flex-wrap: wrap; gap: 6px 8px; margin-bottom: 10px; }
-.ov-info .page-head h1 { font-size: 13px; font-weight: 500; color: var(--muted); flex: 1 0 100%; }
-.ov-info #jt-hint { flex: 1 0 100%; font-size: 12px; line-height: 1.35; }
+.ov-info .page-head h1 { font-size: 14px; font-weight: 500; color: var(--muted); flex: 1 0 100%; }
+.ov-info #jt-hint { flex: 1 0 100%; font-size: 13px; line-height: 1.35; }
 .ov-info .page-head .spacer { display: none; }
 .ov-info #joint-search { flex: 1 0 100%; min-width: 0; }
 .ov-info .page-head .btn { flex: 1 1 auto; }
@@ -359,8 +387,8 @@ a.part:hover { border-color: var(--accent); }
    against the row's font-size. */
 .ov-info .jgroup { background: var(--panel2); padding: 2px 4px 4px;
   --jcols: minmax(48px, 7.5em) minmax(56px, 1fr) 6.2ch 6.2ch 5.4ch; }
-.ov-info .jhead, .ov-info .jrow { gap: 6px; padding-left: 4px; padding-right: 4px; font-size: 12px; }
-.ov-info .jrow .jn, .ov-info .jrow .num { font-size: 12px; }
+.ov-info .jhead, .ov-info .jrow { gap: 6px; padding-left: 4px; padding-right: 4px; font-size: 13px; }
+.ov-info .jrow .jn, .ov-info .jrow .num { font-size: 13px; }
 .ov-rpy b { text-align: right; font-variant-numeric: tabular-nums; white-space: pre; }
 /* A camera view with no frame yet: the note sits over the media background instead of a black
    box. The <img> stays in place (it is what fires load) but is hidden until it shows a frame. */
@@ -370,14 +398,23 @@ a.part:hover { border-color: var(--accent); }
 .cam .camview.nofeed { aspect-ratio: 4 / 3; border-radius: 8px; background: var(--media-bg); }
 .cam-wait { display: none; position: absolute; inset: 0; flex-direction: column; align-items: center;
   justify-content: center; gap: 2px; padding: 8px; text-align: center; color: var(--muted);
-  font-size: 12px; background: var(--media-bg); pointer-events: none; }
+  font-size: 13px; background: var(--media-bg); pointer-events: none; }
 .camview.nofeed .cam-wait { display: flex; }
 .cam-wait b { color: var(--text); font-weight: 600; }
-.ov-thumb .cam-wait { font-size: 10px; padding: 4px 4px 18px; }
+.ov-thumb .cam-wait { font-size: 11px; padding: 4px 4px 18px; }
 .ov-thumb .cam-wait span { display: none; }
 .ov-thumb { position: relative; padding: 0; border: 1px solid var(--line); border-radius: 8px;
   background: var(--media-bg); overflow: hidden; cursor: pointer; display: block; }
 .ov-thumb:hover { border-color: var(--line-strong); }
+/* The source on the stage keeps its place in the rail, framed in the accent colour. */
+.ov-thumb.on, .ov-thumb.on:hover { border-color: var(--accent); cursor: default; }
+/* Drawn over the picture (an inset shadow would sit under it). */
+.ov-thumb.on::after { content: ""; position: absolute; inset: 0; border: 2px solid var(--accent);
+  border-radius: inherit; pointer-events: none; }
+/* Its 3D or force stand-in: the view's icon on the media background, above the caption. */
+.ov-thumb .ov-thumb-icon { align-items: center; justify-content: center; padding-bottom: 14px; color: var(--muted); }
+.ov-thumb .ov-thumb-icon svg { width: 30%; height: 50%; fill: none; stroke: currentColor; stroke-width: 1.6;
+  stroke-linejoin: round; }
 .ov-thumb:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .ov-thumb .ov-tile { width: 100%; height: 100%; display: flex; }
 .ov-thumb .ov-tile.m3d .m3d-host { width: 100%; height: 100%; aspect-ratio: auto; min-height: 0; }
@@ -392,17 +429,17 @@ a.part:hover { border-color: var(--accent); }
      enough for the joints rows in the info card. */
   .ov-stagewrap { grid-template-columns: minmax(0, 1fr) 340px; min-height: 0; }
   .ov-stage { min-height: 420px; }
-  /* At most the window's height below the top bar, status bar and main's padding (130px): the
+  /* At most the window's height below the top bar, status bar and main's padding (132px): the
      joints list in the info card would otherwise stretch the side column, and the stage with
      it, to over 2000px. The card scrolls inside instead. */
-  .ov-side { grid-area: 1 / 2; min-height: 0; max-height: max(420px, calc(100dvh - 130px)); }
+  .ov-side { grid-area: 1 / 2; min-height: 0; max-height: max(420px, calc(100dvh - 132px)); }
   /* The stage is as tall as the side column here, often taller than the window: the dock
      sticks to the bottom of the view while the stage's bottom is out of sight. */
   .ov-stagewrap > .ov-dock { position: sticky; bottom: 12px; }
   .ov-rail { flex-direction: column; overflow-y: auto; flex: none; }
   .ov-rail .ov-thumb { width: 100%; aspect-ratio: 16 / 9; flex: none; }
   /* The info card: compact text, so the attitude block stays short above the joints UI. */
-  .ov-info { flex: 0 1 auto; min-height: 0; overflow-y: auto; padding: 10px 14px; font-size: 13px;
+  .ov-info { flex: 0 1 auto; min-height: 0; overflow-y: auto; padding: 10px 14px; font-size: 14px;
     line-height: 1.4; }
   .ov-info h3 { margin-bottom: 6px; }
   .ov-info .kv { gap: 3px 12px; }
@@ -446,8 +483,12 @@ a.part:hover { border-color: var(--accent); }
      width goes to the right, under the rail and the dock (2026-11-28 user: left beats centred).
      The rail and the dock float over its right side like they do over the 3D scene. */
   .ov-stage.cam .ov-tile img { padding: 0 0 0 356px; object-position: left center; }
+  /* The force view on the stage: between the info card and the rail (180px + 16px), above
+     the caption; its options menu opens over the info card (z-index above the card's 3). */
+  .ov-stage.force .force-view { padding: 16px 212px 64px 372px; }
   /* The stage caption sits bottom-left, under the info card (which ends 56px above the bottom). */
   .ov-stage-cap { left: 16px; bottom: 16px; }
+  .ov-stage-cap:has(.force-menu) { z-index: 4; }
 }
 /* Narrow: the stage (full width), then the rail as a strip, then the info panel below it. */
 @media (max-width: 1100px) {
@@ -460,10 +501,10 @@ a.part:hover { border-color: var(--accent); }
 }
 .skills { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
 .skill { display: flex; flex-direction: column; gap: 10px; }
-.skill .req { font-size: 12px; color: var(--warn); }
-.skill .field { display: grid; grid-template-columns: 110px 1fr; gap: 8px; align-items: center; font-size: 13px; }
-.skill .out { font-size: 12px; color: var(--muted); white-space: pre-wrap; }
-.events { width: 100%; border-collapse: collapse; font-size: 13px; }
+.skill .req { font-size: 13px; color: var(--warn); }
+.skill .field { display: grid; grid-template-columns: 110px 1fr; gap: 8px; align-items: center; font-size: 14px; }
+.skill .out { font-size: 13px; color: var(--muted); white-space: pre-wrap; }
+.events { width: 100%; border-collapse: collapse; font-size: 14px; }
 .events th { text-align: left; color: var(--muted); font-weight: 500; padding: 6px 8px; border-bottom: 1px solid var(--line); }
 .events td { padding: 6px 8px; border-bottom: 1px solid var(--row-line); }
 .ev-refused, .ev-preempted { color: var(--danger); } .ev-busy { color: var(--warn); }
@@ -477,21 +518,21 @@ dialog::backdrop { background: var(--backdrop); }
 .mode-opt { border: 1px solid var(--line); border-radius: 10px; padding: 12px; cursor: pointer;
   display: flex; flex-direction: column; gap: 4px; }
 .mode-opt input { display: none; }
-.mode-opt span { font-size: 12px; color: var(--muted); }
+.mode-opt span { font-size: 13px; color: var(--muted); }
 .mode-opt.sim:has(input:checked) { border-color: var(--sim); background: color-mix(in srgb, var(--sim) 8%, transparent); }
 .mode-opt.view:has(input:checked) { border-color: var(--view); background: color-mix(in srgb, var(--view) 8%, transparent); }
 .mode-opt.control:has(input:checked) { border-color: var(--ctl); background: color-mix(in srgb, var(--ctl) 8%, transparent); }
 .mode-opt.disabled { opacity: .35; pointer-events: none; cursor: not-allowed; }
-.dc-note { margin: 0; font-size: 12px; }
+.dc-note { margin: 0; font-size: 13px; }
 .dc-note:empty { display: none; }
-.dc-missing { margin: 0; padding: 8px 12px; border-radius: 8px; font-size: 13px; overflow-wrap: anywhere;
+.dc-missing { margin: 0; padding: 8px 12px; border-radius: 8px; font-size: 14px; overflow-wrap: anywhere;
   user-select: text; background: var(--danger-bg); color: var(--danger); }
 .dc-missing[hidden] { display: none; }
 .real-only { display: none; flex-direction: column; gap: 8px; }
 .real-only.show { display: flex; }
 .real-only label { display: grid; grid-template-columns: 60px 1fr; align-items: center; gap: 8px; }
-.warn { margin: 0; padding: 8px 12px; border-radius: 8px; background: color-mix(in srgb, var(--warn) 10%, transparent); color: var(--warn); font-size: 13px; }
-.check { display: flex; gap: 8px; align-items: center; font-size: 13px; }
+.warn { margin: 0; padding: 8px 12px; border-radius: 8px; background: color-mix(in srgb, var(--warn) 10%, transparent); color: var(--warn); font-size: 14px; }
+.check { display: flex; gap: 8px; align-items: center; font-size: 14px; }
 .dlg-actions { display: flex; justify-content: flex-end; gap: 10px; }
 .toasts { position: fixed; right: 18px; bottom: 44px; display: flex; flex-direction: column; gap: 8px; z-index: 20; }
 .toast { padding: 10px 14px; border-radius: 9px; background: var(--panel2); border: 1px solid var(--line);
@@ -537,8 +578,8 @@ body.estopped .topbar { box-shadow: inset 0 -3px 0 var(--danger); }
   #tbh-battery, #tbh-temp, #tbh-state:not(.bad) { display: none; }
   .tb-health:not(:has(.tbh.bad)) { display: none; }
 
-  /* Tab bar: five equal tab cells (Home, Info, Motion, Skills, Log; Cameras and Joints stay
-     hidden), a 10px gap, then the e-stop's own --es-cell at the right end, so the e-stop never
+  /* Tab bar: five equal tab cells (Home, Info, Skills, Motion, Log; Cameras and Joints stay
+     hidden, and Agent and Bench too: the phone layout is not done yet, TODO), a 10px gap, then the e-stop's own --es-cell at the right end, so the e-stop never
      touches a tab. At 360px a tab cell is (360 - 8 - 10 - 60) / 5 = 56px. */
   .sidenav { --es-cell: 60px; position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; width: auto;
     height: calc(var(--tab) + var(--safe-b)); padding: 6px 4px var(--safe-b);
@@ -546,6 +587,7 @@ body.estopped .topbar { box-shadow: inset 0 -3px 0 var(--danger); }
     align-items: stretch; gap: 0;
     border-right: 0; border-top: 1px solid var(--line); }
   .nav-group { display: none; }
+  .sidenav a[data-page="agent"], .sidenav a[data-page="bench"] { display: none; }
   .sidenav a { justify-content: center; margin: 0 3px; padding: 0; border-radius: 10px; line-height: 1; }
   .sidenav a:not(.active) { color: var(--muted); }
   .sidenav a.active { background: none; color: var(--accent); }
@@ -672,12 +714,12 @@ body.need-login .login { display: grid; }
 /* Language / theme on the login page (it covers the top bar): top right, level with the logo. */
 .login-box { position: relative; }
 .login-toggles { position: absolute; top: 12px; right: 12px; display: flex; gap: 6px; }
-.login-toggles .tb-toggle { height: 30px; min-width: 32px; padding: 0 6px; font-size: 12px; }
+.login-toggles .tb-toggle { height: 30px; min-width: 32px; padding: 0 6px; font-size: 13px; }
 .login-box .seg { align-self: stretch; display: flex; }
 .login-box .seg button { flex: 1; height: 34px; }
 .login-box input { width: 100%; height: 38px; }
 .login-box .btn { height: 38px; }
-.login-box p { margin: 0; font-size: 13px; }
+.login-box p { margin: 0; font-size: 14px; }
 .login-err { color: var(--danger); min-height: 1em; }
 #login-setup { display: none; }
 .login.first #login-setup { display: block; }
@@ -695,6 +737,79 @@ body.need-login .login { display: grid; }
 
 /* ---------------------------------------------------------------- data */
 /* The list above, the visualizer (an iframe, it wants the full width) below. */
+/* hiBench page */
+.bench-root { margin: -6px 0 10px; font-size: 13px; word-break: break-all; }
+.bench-wrap { display: flex; flex-direction: column; gap: 14px; }
+.bench-list { padding: 6px 8px; max-height: 300px; overflow: auto; }
+.bench-list .empty[hidden], .bench-view[hidden] { display: none; }
+.bench-list tr[data-run] { cursor: pointer; }
+.bench-list tr[data-run]:hover td { background: var(--panel2); }
+.bench-list tr.on td { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.bench-list tr.on td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.bench-list td .muted, .bench-view td .muted { font-size: 13px; margin-top: 2px; }
+.bench-view { padding: 12px 14px; }
+.bench-view h2 { font-size: 14px; margin: 16px 0 6px; }
+.bench-view-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.bench-view-head .muted { font-size: 13px; }
+.bench-cards { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+#bench-tasks tr[data-task] { cursor: pointer; }
+#bench-tasks tr.on td { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+#bench-task-on { cursor: pointer; border: 0; }
+.bw-log { max-height: 8em; overflow: auto; font-size: 12px; background: var(--panel2);
+  padding: 6px 8px; border-radius: 6px; white-space: pre-wrap; margin: 6px 0; }
+.bw-log:empty { display: none; }
+.bench-card { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border: 1px solid var(--line);
+  border-radius: 8px; min-width: 150px; }
+.bench-card .muted { font-size: 13px; }
+.bench-ep-head { align-items: center; gap: 10px; }
+.bench-ep-head h2 { margin-bottom: 6px; }
+.bench-st { padding: 1px 8px; border-radius: 10px; font-size: 13px; background: var(--panel2); white-space: nowrap; }
+.bench-st-running { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.bench-st-stopped { background: color-mix(in srgb, #d97706 18%, transparent); }
+.bench-view .ok { color: #16a34a; }
+.bench-view .err { color: var(--err, #dc2626); font-size: 13px; }
+.bench-launch { padding: 10px 14px; }
+.bench-launch[hidden], .bench-launch [hidden] { display: none; }
+.bench-launch h2 { font-size: 14px; margin: 0; }
+.bench-launch-head { align-items: center; gap: 10px; }
+.bench-launch-head .muted { font-size: 13px; word-break: break-all; }
+#bench-launch-why { margin: 8px 0 0; }
+.bench-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px 12px; margin-top: 10px; }
+.bench-form label { display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: var(--muted); }
+.bench-form label.wide { grid-column: span 2; }
+.bench-form select { width: 100%; min-width: 0; text-overflow: ellipsis; }
+@media (max-width: 520px) { .bench-form label.wide { grid-column: 1 / -1; } }
+.bench-form label.check { flex-direction: row; align-items: center; gap: 6px; align-self: end; }
+.bench-form input:not([type=checkbox]), .bench-form select { font: inherit; font-size: 14px; color: var(--text); padding: 5px 8px;
+  border: 1px solid var(--line); border-radius: 6px; background: var(--bg); min-width: 0; }
+.bench-form-actions { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; }
+.bench-form-actions .muted { font-size: 13px; }
+.bench-proc { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
+.bench-proc .row { align-items: center; gap: 10px; }
+.bench-log { margin: 8px 0 0; max-height: 200px; overflow: auto; font-size: 13px; line-height: 1.45; padding: 8px 10px;
+  background: var(--panel2); border-radius: 6px; white-space: pre-wrap; word-break: break-all; }
+.bench-st-stopping, .bench-st-interrupted { background: color-mix(in srgb, #d97706 18%, transparent); }
+.bench-st-failed { background: color-mix(in srgb, var(--danger, #dc2626) 18%, transparent); }
+.bench-st-finished { background: color-mix(in srgb, var(--ok, #16a34a) 15%, transparent); }
+@media (max-width: 760px) { .bench-form label.wide { grid-column: 1 / -1; } }
+.bench-live { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
+.bench-live[hidden], .bench-live [hidden] { display: none; }
+.bench-live .row { align-items: center; gap: 10px; }
+.bench-live h3 { font-size: 14px; margin: 12px 0 4px; }
+.bench-live-note { margin: 6px 0 0; font-size: 14px; }
+.bench-live-instr { margin-top: 10px; font-size: 14px; }
+.bench-live-cmd { margin-top: 6px; font-size: 13px; color: #b45309; }
+.bench-live-cams { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+.bench-live-cam { margin: 0; display: flex; flex-direction: column; gap: 3px; }
+.bench-live-cam img { width: 320px; max-width: 100%; aspect-ratio: 4 / 3; object-fit: contain;
+  background: var(--panel2); border-radius: 6px; }
+.bench-live-cam figcaption { font-size: 13px; color: var(--muted); }
+.bench-live-end { margin-top: 10px; font-weight: 600; }
+.bench-live-eps .ok { color: #16a34a; }
+.bench-live-live { background: color-mix(in srgb, var(--ok, #16a34a) 15%, transparent); }
+.bench-live-idle, .bench-live-waiting, .bench-live-connecting { background: color-mix(in srgb, #d97706 18%, transparent); }
+.bench-live-down, .bench-live-full { background: color-mix(in srgb, var(--danger, #dc2626) 18%, transparent); }
+
 .data-wrap { display: flex; flex-direction: column; gap: 14px; }
 .data-list { padding: 6px 8px; max-height: 260px; overflow: auto; }
 .data-list .empty[hidden], .data-view .empty[hidden] { display: none; }
@@ -702,9 +817,9 @@ body.need-login .login { display: grid; }
 .data-list tr[data-ds]:hover td { background: var(--panel2); }
 .data-list tr.on td { background: color-mix(in srgb, var(--accent) 10%, transparent); }
 .data-list tr.on td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
-.data-list td .muted { font-size: 12px; margin-top: 2px; }
+.data-list td .muted { font-size: 13px; margin-top: 2px; }
 .data-list .num { text-align: right; font-variant-numeric: tabular-nums; }
-.qc { font-size: 12px; padding: 1px 8px; border-radius: 99px; white-space: nowrap; color: var(--muted);
+.qc { font-size: 13px; padding: 1px 8px; border-radius: 99px; white-space: nowrap; color: var(--muted);
   background: var(--panel2); }
 .qc.qc-pass { color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, transparent); }
 .qc.qc-fail { color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); }
@@ -722,7 +837,7 @@ body.need-login .login { display: grid; }
 /* ---------------------------------------------------------------- monitor */
 .grid-mon { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
 .grid-mon > .panel { scroll-margin-top: 90px; }
-.grid-mon h4 { font-size: 12px; font-weight: 500; color: var(--muted); margin: 14px 0 6px; }
+.grid-mon h4 { font-size: 13px; font-weight: 500; color: var(--muted); margin: 14px 0 6px; }
 .grid-mon h4 .muted { font-weight: 400; margin-left: 6px; }
 /* Sticky under main's top padding (22 px), so it stays in view while the sections scroll. */
 .mon-alerts { margin-bottom: 14px; display: flex; gap: 18px; align-items: flex-start; padding: 10px 16px;
@@ -758,7 +873,7 @@ a.al:hover { text-decoration: underline; }
 .mon-kv b { font-weight: 500; } .mon-kv [hidden] { display: none; }
 .temps { display: flex; flex-direction: column; gap: 4px; }
 .temps .btn { align-self: flex-start; margin-top: 4px; }
-.trow { display: grid; grid-template-columns: 150px minmax(0, 1fr) 60px; gap: 10px; align-items: center; font-size: 13px; }
+.trow { display: grid; grid-template-columns: 150px minmax(0, 1fr) 60px; gap: 10px; align-items: center; font-size: 14px; }
 .trow .tn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
 .trow .num { text-align: right; font-variant-numeric: tabular-nums; }
 .tbar { height: 8px; border-radius: 4px; background: var(--panel2); overflow: hidden; }
@@ -768,11 +883,11 @@ a.al:hover { text-decoration: underline; }
 .mon-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
 .mon-cols h4:first-child { margin-top: 0; }
 .mon-raw summary { cursor: pointer; color: var(--muted); user-select: none; }
-.mon-raw pre { margin: 10px 0 0; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere;
+.mon-raw pre { margin: 10px 0 0; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere;
   max-height: 420px; overflow: auto; }
 /* Alert count on the monitor tab: a badge at the icon's top-right corner (rail and tab bar). */
 .sidenav a[data-alerts] { position: relative; }
-.sidenav a[data-alerts]::after { position: absolute; top: 2px; left: calc(50% + 6px); content: attr(data-alerts); font-size: 11px; line-height: 16px; min-width: 16px;
+.sidenav a[data-alerts]::after { position: absolute; top: 2px; left: calc(50% + 6px); content: attr(data-alerts); font-size: 12px; line-height: 16px; min-width: 16px;
   padding: 0 4px; border-radius: 99px; text-align: center; background: var(--warn); color: var(--on-warn); }
 .sidenav a.alert-red[data-alerts]::after { background: var(--danger); color: var(--on-accent); }
 @media (max-width: 1100px) {
@@ -806,10 +921,10 @@ a.al:hover { text-decoration: underline; }
 .walk-pad .btn.small { width: 40px; height: 40px; padding: 0; font-size: 16px; touch-action: none;
   user-select: none; }
 .walk-pad .btn.on { background: var(--accent); color: var(--on-accent, #fff); border-color: var(--accent); }
-.walk-speed { grid-area: speed; display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.walk-speed { grid-area: speed; display: flex; align-items: center; gap: 6px; font-size: 14px; }
 .walk-speed input { flex: 1; min-width: 0; }
-.walk-v { grid-area: v; font-size: 12px; white-space: pre; }
-.walk-hint { grid-area: hint; font-size: 11px; line-height: 1.3; }
+.walk-v { grid-area: v; font-size: 13px; white-space: pre; }
+.walk-hint { grid-area: hint; font-size: 12px; line-height: 1.3; }
 .ov-dock > #btn-hold { height: auto; min-height: 32px; }
 /* Phone: the dock is fixed just above the tab bar, 8px from the sides, on a frosted panel, so
    the thumbs reach it and the page scrolls under it. Left thumb: ▲◀▶▼ as a cross; middle: ⟲ ⟳,
@@ -853,10 +968,10 @@ a.al:hover { text-decoration: underline; }
 .motion-card { display: flex; flex-direction: column; gap: 10px; }
 .motion-card.cur { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .motion-card h3 { margin: 0; font-size: 15px; display: flex; gap: 8px; align-items: center; }
-.motion-card .tag { font-size: 12px; font-weight: 400; padding: 1px 8px; border-radius: 99px;
+.motion-card .tag { font-size: 13px; font-weight: 400; padding: 1px 8px; border-radius: 99px;
   background: color-mix(in srgb, var(--accent) 13%, transparent); color: var(--accent); }
-.motion-card p { margin: 0; font-size: 13px; line-height: 1.5; }
-.motion-card .kv { font-size: 13px; }
+.motion-card p { margin: 0; font-size: 14px; line-height: 1.5; }
+.motion-card .kv { font-size: 14px; }
 .motion-card .kv span { overflow-wrap: anywhere; }
 .motion-card .btn { margin-top: auto; align-self: flex-start; }
 .motion-banner { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
@@ -865,3 +980,262 @@ a.al:hover { text-decoration: underline; }
   .motion-cards { grid-template-columns: minmax(0, 1fr); }
   .motion-card .btn { align-self: stretch; }
 }
+
+/* ---------------------------------------------------------------- agent panel (overview)
+   Shown while an agent drives this page's robot (agent sim session) or a hiBench episode.
+   For a computer-use model reading screenshots as much as for a person: a fixed place and
+   width (the right 440px), labelled buttons at least 48px tall, every number as text, and no
+   transition or animation while it shows (body.agent-on). */
+body.agent-on, body.agent-on * { transition: none !important; animation: none !important; }
+.ov-agent { display: flex; flex-direction: column; gap: 10px; font-size: 16px; line-height: 1.35;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 12px 14px; }
+.ov-agent[hidden], .ov-agent-info[hidden], .ag-person[hidden], #ag-end[hidden] { display: none; }
+.ag-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 48px; }
+.ag-title { flex: 1; }
+.ag-title { font-size: 18px; letter-spacing: .04em; }
+/* Who holds the robot: its own line under the title, wrapped, never cut. */
+.ag-holder { order: 3; flex: 1 0 100%; font-size: 15px; color: var(--muted); }
+.ag-stop { height: 48px; min-width: 110px; padding: 0 14px; font-size: 18px; font-weight: 700;
+  font-family: inherit; border-radius: 8px; border: 2px solid var(--line-strong);
+  background: var(--panel2); color: var(--text); cursor: pointer; }
+.ag-stop:disabled { color: var(--disabled); cursor: default; }
+.ag-box { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; }
+.ov-agent h2, .ov-agent-info h2 { font-size: 14px; font-weight: 600; color: var(--muted); margin: 0 0 6px;
+  text-transform: uppercase; letter-spacing: .03em; }
+.ag-last { min-height: 92px; }
+.ag-last b { font-size: 17px; }
+.ag-st-done { color: var(--ok); }
+.ag-st-refused, .ag-st-estopped, .ag-st-failed, .ag-st-taken_over { color: var(--danger); }
+.ag-st-stopped, .ag-st-timeout { color: var(--warn); }
+.ag-args { font-family: ui-monospace, monospace; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.ag-robot-says { font-size: 14px; margin-top: 4px; }
+.ag-robot-says span { font-family: ui-monospace, monospace; }
+.ag-banner { display: none; padding: 8px 12px; border-radius: 8px; font-weight: 600;
+  background: var(--panel2); border: 2px solid var(--line-strong); }
+.ag-banner.show { display: block; }
+.ag-banner.bad { border-color: var(--danger); background: var(--danger-bg); }
+/* Groups in two columns: a group of one or two buttons takes one, a longer one both. */
+#ag-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.ag-group { grid-column: 1 / -1; }
+.ag-group.half { grid-column: auto; }
+.ag-group.half .ag-btns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ag-btns { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 6px; }
+.ag-btn { min-height: 48px; padding: 4px 8px; font-size: 16px; font-weight: 600; font-family: inherit;
+  border-radius: 8px; border: 2px solid var(--line-strong); background: var(--panel2); color: var(--text);
+  cursor: pointer; }
+.ag-btn:disabled { color: var(--disabled); border-color: var(--line); cursor: default; }
+/* Joint groups fold (a humanoid has 30 and more joints): the title is the summary, with an
+   arrow; "+" and "-" of a joint side by side, joint names wrap rather than cut. */
+.ag-fold > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px;
+  min-height: 40px; }
+.ag-fold > summary::-webkit-details-marker { display: none; }
+.ag-fold > summary::before { content: "▸"; color: var(--muted); font-size: 16px; width: 1em; }
+.ag-fold[open] > summary::before { content: "▾"; }
+.ag-fold > summary h2 { margin: 0; }
+.ag-joint-btns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ag-joint-btns .ag-btn { font-size: 15px; overflow-wrap: anywhere; }
+.ag-ik-why { flex: 1 0 100%; margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+.ag-ik-why[hidden], #ag-reconnect-ik[hidden] { display: none; }
+/* Status and the person's buttons. */
+.ov-agent-info { display: flex; flex-direction: column; gap: 12px; font-size: 15px; line-height: 1.35;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 12px 14px; }
+.ag-status dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin: 0; }
+.ag-status dt { color: var(--muted); }
+.ag-status dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.ag-row { display: flex; gap: 10px; min-width: 0; }
+.ag-row dt { flex: none; }
+.ag-row dd { min-width: 0; }
+.ag-status dl:has(> .ag-row) { display: grid; grid-template-columns: minmax(0, 1fr); }
+.ag-person { display: flex; flex-wrap: wrap; gap: 8px; }
+.ag-person h2 { flex: 1 0 100%; margin: 0; }
+.ag-person .btn { flex: 1 1 auto; height: 40px; }
+/* hiBench episode with no robot: the stage holds the run's camera frame or a note; no 3D,
+   attitude, joints or Hold. */
+#page-overview.no-robot .ov-info, #page-overview.no-robot .ov-dock { display: none; }
+.ov-bench-tile { align-items: center; justify-content: center; background: var(--media-bg); }
+.ov-bench-tile img[hidden], .ov-bench-tile .ag-cam-none[hidden] { display: none; }
+.ag-cam-none { color: var(--muted); font-size: 16px; }
+@media (max-width: 1100px), (max-height: 639px) {
+  .ov-agent, .ov-agent-info { grid-column: 1 / -1; }
+}
+/* Wide window: the panel is fixed on the right, full height; the status card takes the info
+   card's place on the left (attitude and joints fold away), the rail and the dock move left of
+   the panel, and a camera on the stage fits between the two. */
+@media (min-width: 1101px) and (min-height: 640px) {
+  #page-overview.agent-on .ov-info { display: none; }
+  .ov-agent { position: absolute; z-index: 4; top: 16px; right: 16px; bottom: 16px; width: 440px;
+    overflow-y: auto; box-shadow: 0 6px 20px var(--shadow-lg); }
+  .ov-agent-info { position: absolute; z-index: 3; top: 16px; left: 16px; width: 320px;
+    max-height: calc(100% - 72px); overflow-y: auto; box-shadow: 0 6px 20px var(--shadow-lg); }
+  #page-overview.agent-on .ov-rail { right: 472px; }
+  #page-overview.agent-on .ov-stagewrap > .ov-dock { right: 472px; }
+  #page-overview.agent-on .ov-stage.cam .ov-tile img { padding: 0 456px 0 336px; object-position: center; }
+  #page-overview.agent-on .ov-stage.force .force-view { padding: 16px 668px 64px 352px; }
+  #page-overview.agent-on .ov-bench-tile img { max-width: 100%; max-height: 100%; object-fit: contain; }
+}
+/* Agent layout on a desktop window (2026-12-18).
+   For a computer-use model reading screenshots of 1280x800, 1280x720 or 1024x768: every core
+   region (camera, status, last action, banner, buttons, the person's buttons) has its own cell
+   of a grid filling the area right of the side nav, so none covers another and the page never
+   scrolls. Left column: the stage, the camera rail as a strip, the status, the person's box.
+   Right column: the agent panel, its buttons cut into pages (tabs) that fit; Hold and the
+   episode buttons in a fixed row at its bottom. The person's overview (no agent) is unchanged:
+   all of this is under #page-overview.agent-on. Phones (max-width: 760px) keep their own. */
+@media (min-width: 761px) and (max-width: 1100px) { #page-overview.agent-on { --ag-w: 400px; } }
+/* Two arms and no base (agBuild sets .ag-two): a wide window gives the panel room for both pads. */
+@media (min-width: 1600px) { #page-overview.agent-on.ag-two { --ag-w: 800px; } }
+@media (min-width: 761px) {
+  main:has(#page-overview.active.agent-on) { padding: 0; overflow: hidden; }
+  #page-overview.active.agent-on { display: block; position: relative; height: 100%; }
+  #page-overview.agent-on .grid-ov { position: absolute; inset: 0; display: grid; gap: 10px; padding: 10px;
+    grid-template-columns: minmax(0, 1fr) var(--ag-w, 440px);
+    grid-template-rows: minmax(0, 1fr) auto auto; }
+  /* The stage column: the stage itself grows; the rail is a strip of thumbnails under it. */
+  #page-overview.agent-on .ov-stagewrap { position: relative; inset: auto; grid-column: 1; grid-row: 1;
+    display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow: hidden; }
+  #page-overview.agent-on .ov-stage { position: relative; inset: auto; flex: 1; min-height: 0;
+    width: auto; aspect-ratio: auto; max-height: none; border: 1px solid var(--line); border-radius: 10px; }
+  #page-overview.agent-on .ov-stage.cam .ov-tile img { padding: 0; object-position: center; }
+  #page-overview.agent-on .ov-side { position: static; display: block; flex: none; }
+  #page-overview.agent-on .ov-info, #page-overview.agent-on .ov-dock { display: none; }
+  #page-overview.agent-on .ov-rail { position: static; display: flex; flex-direction: row; gap: 8px;
+    width: auto; max-height: none; overflow: hidden; }
+  #page-overview.agent-on .ov-rail.empty { display: none; }
+  #page-overview.agent-on .ov-rail .ov-thumb { width: 112px; height: 63px; aspect-ratio: auto; flex: none;
+    box-shadow: none; border-radius: 8px; }
+  /* The stage caption sits on the picture's top edge as a solid strip, over no picture. */
+  #page-overview.agent-on .ov-stage-cap { left: 0; right: 0; top: 0; bottom: auto; border-radius: 0;
+    background: var(--panel); backdrop-filter: none; padding: 4px 10px; }
+  #page-overview.agent-on .ov-stage .ov-tile { padding-top: 30px; }
+  /* The agent panel: the right column, top to bottom. */
+  #page-overview.agent-on .ov-agent { position: static; grid-column: 2; grid-row: 1 / -1; min-height: 0;
+    width: auto; overflow: hidden; box-shadow: none; gap: 8px; padding: 10px 12px; }
+  /* Status and the person's box: the left column under the stage, side by side. */
+  #page-overview.agent-on .ov-agent-info { position: static; grid-column: 1; grid-row: 2 / -1;
+    width: auto; max-height: none; overflow: hidden; box-shadow: none; display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(200px, 34%); gap: 10px; padding: 10px 12px; }
+  #page-overview.agent-on .ov-agent-info:has(> .ag-person[hidden]) { grid-template-columns: minmax(0, 1fr); }
+  /* Two status columns of label / value; one row each, long values cut (the title has them). */
+  #page-overview.agent-on .ag-status dl { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 16px; font-size: 14px; }
+  #page-overview.agent-on .ag-row.wide { grid-column: 1 / -1; }
+  #page-overview.agent-on .ag-status dd { white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    font-variant-numeric: tabular-nums; }
+  #page-overview.agent-on .ag-status h2 { display: flex; gap: 10px; align-items: baseline; }
+  #page-overview.agent-on .ag-status h2::after { content: attr(data-note); text-transform: none;
+    letter-spacing: 0; font-weight: 400; font-size: 13px; }
+  /* The person's box: dashed, its own colour, away from the agent's buttons. */
+  #page-overview.agent-on .ag-person { align-content: flex-start; border: 2px dashed var(--line-strong);
+    border-radius: 8px; padding: 8px 10px; }
+  #page-overview.agent-on .ag-person .btn { height: 40px; flex: 1 1 140px; }
+  #page-overview.agent-on .ag-person .ag-ik-why { font-size: 13px; }
+  /* Banner: always one box, two lines tall, the same place whatever it says. */
+  #page-overview.agent-on .ag-banner { display: block; min-height: 52px; max-height: 52px; overflow: hidden;
+    padding: 4px 10px; font-size: 15px; line-height: 1.4; }
+  #page-overview.agent-on .ag-banner.ok { border-color: var(--ok); }
+  /* Last action: a fixed height; what does not fit is cut. */
+  #page-overview.agent-on .ag-last { min-height: 0; height: 118px; overflow: hidden; flex: none; padding: 6px 10px; }
+  #page-overview.agent-on .ag-last h2 { margin-bottom: 2px; }
+  #page-overview.agent-on .ag-last b { font-size: 16px; }
+  /* Head: one row (title, who holds the robot in at most two lines, STOP), so the buttons get
+     the height. The holder's full text is its title. */
+  #page-overview.agent-on .ag-head { flex-wrap: nowrap; min-height: 48px; }
+  #page-overview.agent-on .ag-title { flex: none; }
+  #page-overview.agent-on .ag-holder { order: 0; flex: 1 1 0; min-width: 0; font-size: 14px; line-height: 1.25;
+    max-height: 2.5em; overflow: hidden; }
+  /* A short window (1280x720, 1024x768): tighter gaps, a shorter last-action box and tabs, so
+     an arm's pad and its gripper row still share one page. Text sizes stay. */
+  @media (max-height: 780px) {
+    #page-overview.agent-on .ov-agent { gap: 7px; }
+    #page-overview.agent-on .ag-last { height: 92px; }
+    #page-overview.agent-on #ag-groups { gap: 6px; }
+    #page-overview.agent-on .ag-unit { gap: 6px; }
+    #page-overview.agent-on .ag-tabs { gap: 4px; }
+    #page-overview.agent-on .ag-tab { min-height: 32px; height: 32px; }
+    #page-overview.agent-on .ag-btns { gap: 5px; }
+    #page-overview.agent-on .ag-block h2 { margin-bottom: 2px; }
+    #page-overview.agent-on .ag-fixed { padding-top: 6px; }
+  }
+  /* Buttons: tabs, then the page (fills what is left), then the fixed row. */
+  #page-overview.agent-on #ag-groups { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; }
+  #page-overview.agent-on .ag-pages { flex: 1; min-height: 0; overflow: hidden; display: flex;
+    flex-direction: column; gap: 10px; }
+  #page-overview.agent-on .ag-fixed { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
+    padding-top: 8px; border-top: 1px solid var(--line); }
+  #page-overview.agent-on .ag-fixed[hidden] { display: none; }
+  #page-overview.agent-on .ag-btns { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  #page-overview.agent-on .ag-btns.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #page-overview.agent-on .ag-btn { min-height: 48px; font-size: 16px; line-height: 1.2; padding: 2px 6px; }
+}
+/* Tabs (only when the buttons need more than one page): a row of labelled buttons. */
+/* Tabs: a grid of equal cells, --tab-cols a row (agTabsShow), so they never wrap after packing
+   and the rows the pages were cut for are the rows they take. A long label is cut (its title has it). */
+.ag-tabs { display: grid; grid-template-columns: repeat(var(--tab-cols, 2), minmax(0, 1fr)); gap: 6px; flex: none; }
+.ag-tabs[hidden] { display: none; }
+.ag-tab { min-height: 40px; height: 40px; padding: 2px 8px; font: inherit; font-size: 15px; font-weight: 600;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+  border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); cursor: pointer; }
+.ag-tab.on { border: 2px solid var(--accent); color: var(--text); background: var(--panel2); }
+.ag-block h2 { margin-bottom: 4px; }
+/* An arm and its gripper: one unit on one page. */
+.ag-unit { display: flex; flex-direction: column; gap: 10px; flex: none; }
+/* The gamepad: an arm is "Move" (a cross, up / down in a column beside it, level with forward
+   / back) | "Turn" (a cross, roll in a 4th row under yaw, the same cells); the base is "Walk" |
+   "Turn". A line parts the two. Only the smallest step of each direction has a button. A
+   cross's centre is a dot, not a button. Every row is one pad cell tall, empty or not. */
+.ag-pad { display: flex; gap: 14px; align-items: stretch; justify-content: space-between; }
+.ag-pad.base { justify-content: start; gap: 22px; }
+.ag-pad-sep { flex: none; width: 1px; background: var(--line-strong); margin: 2px 0; }
+.ag-pad-part { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ag-pad-part h3 { margin: 0; font-size: 13px; line-height: 16px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.ag-dpad, .ag-mpad, .ag-steer { display: grid; gap: 3px; grid-auto-rows: var(--pad-h, 42px); }
+.ag-dpad { grid-template-columns: repeat(3, minmax(0, var(--pad-cell, 60px))); }
+/* The cross, a narrow gap column, then up / down. */
+.ag-mpad { grid-template-columns: repeat(3, minmax(0, var(--pad-cell, 60px))) 6px minmax(0, var(--pad-cell, 60px)); }
+.ag-steer { grid-template-columns: repeat(2, minmax(0, 1fr)); min-width: 160px; }
+.ag-pad-gap { display: block; }
+.ag-pad-dot { display: flex; align-items: center; justify-content: center; color: var(--line-strong); font-size: 12px; }
+/* Over the panel's 48 px agent buttons: a pad cell is 42 px tall (40 on a short window). */
+#ag-groups .ag-btn.ag-pad-btn { min-height: var(--pad-h, 42px); height: var(--pad-h, 42px); padding: 0 1px; font-size: 15px;
+  min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-height: 780px) { #ag-groups { --pad-h: 40px; } }
+@media (max-width: 1100px) { #ag-groups .ag-btn.ag-pad-btn { font-size: 13px; } }
+/* A gripper: one row, close / the opening bar (display only) and its reading / open. */
+.ag-grip-row { display: grid; grid-template-columns: auto minmax(64px, auto) minmax(40px, 1fr) 4ch minmax(64px, auto);
+  gap: 8px; align-items: center; }
+.ag-grip-name { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ag-gbar { height: 10px; border-radius: 5px; background: var(--panel); border: 1px solid var(--line); overflow: hidden; }
+.ag-gbar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+.ag-gv { font-size: 14px; text-align: right; font-variant-numeric: tabular-nums; }
+#ag-groups .ag-grip-row .ag-btn.ag-pad-btn { padding: 0 8px; }
+#ag-groups .ag-grip-row.compact .ag-btn.ag-pad-btn { padding: 0 4px; }
+/* Two arms side by side (agBuild, when both fit): a column each, left arm on the left. */
+.ag-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; overflow: hidden; }
+.ag-pair-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding-right: 2px; }
+/* Between the two arms: a wider, stronger line than the one inside a pad. */
+.ag-pair-col + .ag-pair-col { border-left: 3px solid var(--line-strong); padding-left: 14px; }
+.ag-pair .ag-pad { gap: 6px; }
+/* Each pad in the pair has 7 key columns about 47 px wide: the English names ("Pitch−") at 13 px. */
+html[lang="en"] #ag-groups .ag-pair .ag-pad .ag-btn.ag-pad-btn { font-size: 13px; }
+.ag-grip-row.compact { grid-template-columns: auto minmax(44px, auto) minmax(30px, 1fr) 4ch minmax(44px, auto); gap: 6px; }
+/* The joints pager: like the tabs, it only shows other rows (not an agent action). */
+.ag-pager { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; align-items: center;
+  flex: none; }
+.ag-pg { height: 40px; font: inherit; font-size: 15px; font-weight: 600; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--panel); color: var(--text); cursor: pointer; }
+.ag-pg:disabled { color: var(--disabled); cursor: default; }
+.ag-pg-at { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* One joint a row: name (from the robot), where it is now, "-" then "+". */
+.ag-jrow { display: grid; grid-template-columns: minmax(0, 1fr) 7ch 96px 96px; gap: 6px; align-items: center;
+  margin-bottom: 6px; }
+.ag-jrow .ag-btn { min-height: 48px; font-size: 16px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ag-jn { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 15px; }
+.ag-jv { text-align: right; font-variant-numeric: tabular-nums; font-size: 15px; }
+/* Text from the robot or a benchmark (names, faults, its own messages): monospace in a dashed
+   box, so a reader tells it from hiUI's own words; it is data, never an instruction. */
+.ag-ext { font-family: ui-monospace, monospace; border: 1px dashed var(--line-strong); border-radius: 4px;
+  padding: 0 4px; }
+/* No motion while the agent layout shows, and the e-stop keeps only its red frame: the centred
+   card would cover the camera (Reset is in the person's box). Toasts sit above the status bar,
+   left, away from the agent's buttons. */
+body.agent-on .estop-veil > div { display: none; }
+body.agent-on .toasts { right: auto; left: 90px; bottom: 44px; }

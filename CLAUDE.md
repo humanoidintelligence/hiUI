@@ -5,9 +5,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## What this is
 
 hiUI is the end-user web app of the hi stack: a FastAPI server (`src/hiui/server.py`) that
-drives one hiRobot `Robot` session (`src/hiui/session.py`) and serves a plain HTML / CSS / JS
-front end (`src/hiui/web/`, no build step). Later modules (hiAgent, teleop, eval) add pages and
-routers; their packages are optional extras.
+drives one hiRobot `Robot` session (`src/hiui/robot/session.py`) and serves a plain HTML / CSS / JS
+front end (`src/hiui/web/`, no build step). The rest of the package is in four subpackages:
+`robot/` (the session, motion controls, alerts, 3D model, depth, force), `agent/` (agent-mode
+actions, the same on a hiBench episode, MCP), `bench/` (hiBench results, runs, live view) and
+`data/` (the dataset list and the LeRobot visualizer). Later modules (hiAgent, teleop,
+eval) add pages and routers; their packages are optional extras.
 
 ## Commands
 

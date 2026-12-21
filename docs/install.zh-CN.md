@@ -36,7 +36,7 @@ python -m pip install --upgrade pip
 
 ## 2. 装 hiRobot 和 hiUI
 
-hiUI 通过 [hiRobot](https://github.com/humanoidintelligence/hiRobot) 0.0.15 或更新版本驱动机器人。
+hiUI 通过 [hiRobot](https://github.com/humanoidintelligence/hiRobot) 0.0.18 或更新版本驱动机器人。
 两个都在 PyPI 上（[hiui](https://pypi.org/project/hiui/)、[hirobot](https://pypi.org/project/hirobot/)）：
 
 ```bash
@@ -96,7 +96,7 @@ hirobot assets list                 # 看已经有哪些
 pip install 'hiui[camera,wbc]'
 ```
 
-这会装上 [hiWBC](https://github.com/humanoidintelligence/hiWBC) 0.0.8 或更新版本，即让 Unitree G1
+这会装上 [hiWBC](https://github.com/humanoidintelligence/hiWBC) 0.0.10 或更新版本，即让 Unitree G1
 （`unitree_g1_mujoco_standing`）、Mondo Beni、EngineAI PM01 和 T800、RoboParty RPO 和 RP1（`<robot>_mujoco`）
 走路的全身控制器。每个控制器还要它的运行库和策略文件，要哪些、放在哪里见 hiWBC。在"仿真"方式下连上机器人，
 再到运控页选控制器（见 [features.zh-CN.md](features.zh-CN.md#运控)）。走路只在仿真里能用。
@@ -125,7 +125,7 @@ curl -s http://127.0.0.1:8600/api/session
 
 | 看到什么 | 怎么办 |
 |---|---|
-| `pip` 找不到 `hirobot>=0.0.15` | 先从 PyPI 装 hiRobot（第 2 步）；用了镜像时加 `-i https://pypi.org/simple`。 |
+| `pip` 找不到 `hirobot>=0.0.18` | 先从 PyPI 装 hiRobot（第 2 步）；用了镜像时加 `-i https://pypi.org/simple`。 |
 | `address already in use` | 8600 端口被别的程序占了：`hiui --port 8601`。 |
 | 卡片上标**模型未安装** | 运行卡片上写的命令，或 `hirobot assets fetch --all`（第 4 步）。 |
 | 服务器上相机格子一直是黑的 | 启动时加 `MUJOCO_GL=egl`（第 6 步）。 |

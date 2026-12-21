@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from hiui.auth import UserStore
 from hiui.cli import loopback_url
-from hiui.datasets import DataRoot
+from hiui.data.datasets import DataRoot
 from hiui.server import create_app
 
 PW = "correct horse"
@@ -179,7 +179,7 @@ def test_viz_not_configured_message(client):
 
 
 def test_viz_build_dir_without_server(root, tmp_path):
-    from hiui.viz import Visualizer
+    from hiui.data.viz import Visualizer
     viz = Visualizer(tmp_path / "nobuild", "http://127.0.0.1:1/datasets")
     with _client(root, viz) as c:
         r = c.get("/viz")

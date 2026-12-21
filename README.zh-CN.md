@@ -1,4 +1,4 @@
-# 👋 hiUI：面向 hi 系列智能体机器人软件栈的应用
+# 👋 hiUI：hiAgent 框架的界面
 
 <div align="center">
 
@@ -41,8 +41,9 @@
 ## 简介
 
 hiUI 是给 hi 栈最终用户的网页应用。选一台机器人，看它的关节、基座、相机和健康状态，用滑条让它动，
-运行它自带的技能，让它停下，全在浏览器里做，不用写代码。第一版驱动一个
-[hiRobot](https://github.com/humanoidintelligence/hiRobot) `Robot`；agent（hiAgent）、遥操作和评测以后作为模块加进同一个界面。
+运行它自带的技能，让它停下，全在浏览器里做，不用写代码。hiUI 驱动一个
+[hiRobot](https://github.com/humanoidintelligence/hiRobot) `Robot`。给 agent（hiAgent）用的有 Agent 面板和 MCP 工具，只能用在仿真机器人或 hiBench 回合上；
+Bench 页列出并启动 hiBench 评测。遥操作以后作为模块加进同一个界面。
 
 hiUI 在 0.0.7 之前叫 hiApp（包名和命令都是 `hiapp`）。
 
@@ -56,27 +57,29 @@ hiUI 在 0.0.7 之前叫 hiApp（包名和命令都是 `hiapp`）。
 | 部分 | 内容 |
 | --- | --- |
 | 命令 | `hiui --config <名字> --mode sim\|view\|control`：MuJoCo（或 toy 本体）、真机只读、真机可控制 |
-| 页面 | 首页、信息、运控（带运控的机器人）、相机、关节、技能、日志 |
+| 页面 | 首页、信息、技能、运控（带运控的机器人）、相机、关节、Agent、Bench、日志 |
 | 会话 | `GET /api/configs`、`POST /api/session` `{"config", "mode"}`、`DELETE /api/session` |
 | 命令 | `POST /api/claim`、`/api/targets`、`/api/joint_velocity`、`/api/motion`、`/api/velocity`、`/api/hold`、`/api/estop` |
-| 实时数据 | `WS /api/stream`、`GET /api/status`、`GET /api/cameras/{name}.mjpg`（深度用 `/depth.mjpg`） |
+| Agent | `GET /api/agent/state`、`POST /api/agent/actions`、`POST /api/agent/stop`；同样的动作也是 MCP 工具，在 `POST /mcp` |
+| Bench | `GET /api/bench/runs`、`POST /api/bench/launch`、`GET /api/bench/catalog`、`GET /api/bench/live` |
+| 实时数据 | `WS /api/stream`（也推相机画面，按客户端订阅的画面）、`GET /api/status`、`GET /api/cameras/{name}.mjpg`（深度用 `/depth.mjpg`） |
 
-配置、`Robot` 契约和安全门见 [hiRobot](https://github.com/humanoidintelligence/hiRobot)；走路的控制器见
+全部路由见 [docs/api.zh-CN.md](docs/api.zh-CN.md)。配置、`Robot` 契约和安全门见 [hiRobot](https://github.com/humanoidintelligence/hiRobot)；走路的控制器见
 [hiWBC](https://github.com/humanoidintelligence/hiWBC)。
 
 ## 支持的机器人
 
-- **所有 hiRobot 配置**（0.0.15 里 44 个）：关节滑条、信息、技能、日志和它的相机；有本体模型的还有 3D 模型并在 MuJoCo 里跑，没有的（`agibot_g1`、`agibot_x1`、`mondo_beni_real`）跑 toy 本体。
-- **走路和运控页**（`hiui[wbc]`）：Unitree G1（`unitree_g1_mujoco_standing`）、Mondo Beni、EngineAI PM01 和 T800、RoboParty RPO 和 RP1（`<机器人>_mujoco`）。
+- **所有 hiRobot 配置**（0.0.18 里 74 个）：关节滑条、信息、技能、日志和它的相机；有本体模型的还有 3D 模型并在 MuJoCo 里跑，没有的（`agibot_g1`、`agibot_x1`、`mondo_beni_real`）跑 toy 本体。
+- **走路和运控页**（`hiui[wbc]`）：Unitree G1（`unitree_g1_mujoco_standing`）、Mondo Beni、EngineAI PM01 和 T800、RoboParty RPO 和 RP1（`<机器人>_mujoco`）；Pollen Microduck（hiWBC 0.0.9 或更新）和 Unitree Go2（hiWBC 0.0.10 和 hiRobot 0.0.18 或更新）。
 - **轮子速度滑条、机器人附加读数**（头部陀螺仪）：Mondo Beni。
-- **深度图**：MuJoCo 里 Unitree G1 的头部相机（`unitree_g1_mujoco`、`unitree_g1_dex3_mujoco`）。
+- **深度图**：MuJoCo 里 Unitree G1 的头部相机（`unitree_g1_mujoco`；`unitree_g1_dex3_mujoco` 也有，但它是精选配置，页面上只显示彩色图，API 仍然给深度）。
 
 走路只在仿真里，并且要放好控制器的运行库和策略文件（见 hiWBC）；哪些真机有驱动、每台怎么配置，见 hiRobot 的
 [支持的机器人](https://github.com/humanoidintelligence/hiRobot/blob/main/docs/supported_robots.md)。
 
 ## 快速开始
 
-**安装。** hiUI 需要 hiRobot 0.0.15 或更新版本，两个都在 PyPI 上：
+**安装。** hiUI 需要 hiRobot 0.0.18 或更新版本，两个都在 PyPI 上：
 
 ```bash
 pip install 'hirobot[sim,assets]'
@@ -89,13 +92,14 @@ hiui --config unitree_g1_mujoco       # 启动时就连上 MuJoCo 里的 G1
 它的相机显示"还没有画面"。没有显示器时设 `MUJOCO_GL=egl`。
 
 **走路。** `pip install 'hiui[camera,wbc]'` 会装上 [hiWBC](https://github.com/humanoidintelligence/hiWBC)
-0.0.8 或更新版本，用于会走路的机器人和运控页。
+0.0.10 或更新版本，用于会走路的机器人和运控页。
 
 ## 界面操作
 
-1. **选机器人。** 不带 `--config` 启动时，首页列出所有内置配置；点一个，选**仿真**（随便试）、**真机 · 只读**
-   （只看，不会动）或**真机 · 控制**。左上角的机器人名字点开是菜单，可以切换机器人或断开。
+1. **选机器人。** 不带 `--config` 启动时，首页列出机器人配置（默认的**精选**每类机器人只列一个，**全部**列出所有配置）；点一个，选**仿真**（随便试）、**真机 · 只读**
+   （只看，不会动）或**真机 · 控制**。左上角的机器人名字点开是菜单，可以切换配置或断开。
    本机没有模型文件的仿真机器人标**模型未安装**，不能连接，卡片上写了怎么把模型放好。
+   机器人卡片下面的**选择评测**启动一个 hiBench 回合给 Agent 面板用（要装 `hibench`）。
 2. **获取控制。** 机器人名字旁边的**控制**开关获取命令租约；没有控制时页面只能看。真机上会先确认。
 3. **首页。**
    - 大区域显示一个画面：**3D 模型**（拖动旋转，滚轮缩放）或某个相机。**右上角的小图可以点**：点哪个，
@@ -108,9 +112,11 @@ hiui --config unitree_g1_mujoco       # 启动时就连上 MuJoCo 里的 G1
    这个关节的曲线；筛选框按名字找关节。**对齐当前姿态**把目标都设成实测姿态；**回零**让所有关节去 0（在限位以内）。
    轮子是 rad/s 的速度滑条：按住滑条时转，松手或关掉页面就停。没有平衡控制时，Beni 的轮子一转很快就会倒，
    所以放在地上只能看轮子有没有反应。
-5. **其他页面**（左侧栏）：**信息**有机器人参数、健康状态和链路时延，机器人报告额外读数时还有**机器人附加读数**；
+5. **其他页面**（侧栏；要机器人的项在连上机器人之前是灰的）：**信息**有机器人参数、健康状态和链路时延，机器人报告额外读数时还有**机器人附加读数**；
    **运控**选全身控制器；**技能**带参数运行机器人自带的动作（走路、手势）；**日志**列出被安全检查拒绝或被别的
-   程序接管的命令。
+   程序接管的命令。**Agent** 打开一个面板，每个按钮是一个有边界的小动作，给靠点击页面操作的模型用；只能用在仿真机器人或
+   hiBench 回合上，真机不行。同样的动作也是 MCP 工具，在 `http://127.0.0.1:8600/mcp`。**Bench**（暂时没有侧栏入口，用 `#bench` 打开）列出 hiBench 结果
+   （`--bench DIR`），也能启动一次评测。见 [Agent](docs/features.zh-CN.md#agent) 和 [评测](docs/features.zh-CN.md#评测)。
 6. **急停**在右上角，也可以按**空格键**：机器人立刻停下。页面变红，所有命令都被拒绝，直到点**复位**。
 
 底部状态栏显示控制循环频率和观测时延，点告警计数打开信息页。**EN / 中** 和主题按钮切换语言和浅色 / 深色。
@@ -130,6 +136,8 @@ hiui --config unitree_g1_mujoco
 
 ### 内网（同一网络里的手机或电脑）
 
+> 手机版还在开发中：手机上能打开，但页面先按电脑浏览器排版和测试。Agent 和 Bench 页暂时在手机上没有标签。
+
 ```bash
 hiui --host 0.0.0.0 --config unitree_g1_mujoco
 # hiUI: http://127.0.0.1:8600/
@@ -140,6 +148,7 @@ hiui --host 0.0.0.0 --config unitree_g1_mujoco
 
 - 听本机以外的任何地址都要账号。第一个注册的账号是管理员，注册时要填终端里打印的初始化码；之后注册的账号要等
   管理员在"用户管理"页批准。账号存在 `~/.cache/hiui/users.json`（`HIUI_HOME` 改目录，`--users` 改文件）。登录保持 30 天，重启服务不掉。
+  开了账号时，`/mcp` 要 agent 账号的令牌（`hiui token issue`，见 [MCP 工具](docs/api.zh-CN.md#mcp-工具)）。
 - 打印的内网地址是默认路由那张网卡的。机器有几张网卡（有线、Wi-Fi、VPN）时，另一台设备可能要用别的网卡地址（`ip addr`）。
 - 打不开时检查：两台设备在同一网段、Wi-Fi 没开客户端隔离、防火墙放行了端口（`sudo ufw allow 8600/tcp`）。
 - 普通 HTTP 会把密码暴露给网络上能抓包的人，只在可信网络里用。
@@ -158,6 +167,7 @@ cloudflared tunnel --no-autoupdate --url http://127.0.0.1:8600
 
 - 一定要加 `--login`：隧道从 `127.0.0.1` 连进来，不加就不要求登录。本机上的反向代理（nginx、Caddy）也一样。
 - 隧道带 `X-Forwarded-Proto: https`，登录 cookie 会加 Secure。代理要转发 `/api/stream` 的 WebSocket 升级请求。
+  要经隧道用 MCP，还要加 `--mcp-host <随机名>.trycloudflare.com`。
 - 临时隧道的网址每次启动都变，没有可用性保证。固定网址要 Cloudflare 账号和域名，或用别的隧道（Tailscale、frp）。
 
 ## 联系方式

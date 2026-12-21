@@ -16,7 +16,7 @@ permissions:
 env:
   # hiRobot is not on PyPI. This is the version pyproject.toml's lower bound was
   # tested with; raise them together.
-  HIROBOT: "hirobot[sim,camera] @ git+https://github.com/humanoidintelligence/hiRobot@v0.0.15"
+  HIROBOT: "hirobot[sim,camera] @ git+https://github.com/humanoidintelligence/hiRobot@v0.0.18"
 
 jobs:
   lint:

@@ -2,7 +2,7 @@
 # The site's own files (this config, the plugin, includes, styles, Gemfile) live here in
 # .github/docs-site/, so docs/ holds only the pages. Build and preview with build.sh here.
 title: hiUI
-description: An app for hi-Series agentic robot software stacks
+description: The interface for the hiAgent framework
 # Served at https://<owner>.github.io/hiUI/. The Pages workflow passes the real base path.
 baseurl: /hiUI
 url: https://humanoidintelligence.github.io
@@ -94,7 +94,7 @@ hi_i18n:
   en:
     html_lang: en-US
     home: /
-    description: An app for hi-Series agentic robot software stacks
+    description: The interface for the hiAgent framework
     search: Search hiUI
     no_results: No results found
     toc: Table of contents
@@ -105,7 +105,7 @@ hi_i18n:
   zh-CN:
     html_lang: zh-CN
     home: /zh-CN/
-    description: hi 系列智能体机器人软件栈的应用
+    description: hiAgent 框架的界面
     search: 搜索 hiUI
     no_results: 没有找到结果
     toc: 目录

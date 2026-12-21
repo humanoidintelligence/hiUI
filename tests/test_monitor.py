@@ -9,10 +9,11 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from hiui import cli, monitor
-from hiui import session as session_mod
+from hiui import cli
+from hiui.robot import monitor
+from hiui.robot import session as session_mod
 from hiui.server import create_app
-from hiui.session import EMPTY_STATUS, Session
+from hiui.robot.session import EMPTY_STATUS, Session
 
 STATUS_KEYS = {"t", "battery", "max_joint_temperature", "joint_temperature", "board_temperature",
                "joint_faults", "fault", "audit", "safety", "command", "extra", "skill_running",
@@ -559,4 +560,6 @@ def test_cli_pages_are_the_web_pages():
 
     html = (Path(cli.__file__).parent / "web" / "index.html").read_text(encoding="utf-8")
     pages = set(re.findall(r'data-page="([a-z]+)"', html))
-    assert set(cli.PAGES) == pages
+    # "agent" is kept for old links: the app sends #agent to the overview's agent panel.
+    assert set(cli.PAGES) == pages | {"agent"}
+    assert 'id="page-agent"' not in html and 'id="ov-agent"' in html

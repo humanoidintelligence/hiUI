@@ -73,7 +73,18 @@ def _collect():
 
 def test_nav_order_info_under_overview():
     assert _collect().nav == [
-        "overview", "info", "motion", "cameras", "joints", "skills", "log"]
+        "overview", "info", "skills", "cameras", "joints", "motion", "agent", "bench", "log"]
+
+
+def test_agent_is_in_the_side_nav_not_the_robot_menu():
+    # User 2026-12-17: agent mode is the side nav item above hiBench, not in the robot menu.
+    html = _read("index.html")
+    nav = html[html.index('id="sidenav"'):html.index("</nav>")]
+    assert nav.index('data-page="agent"') < nav.index('data-page="bench"')
+    menu = html[html.index('id="connect-menu"'):]
+    menu = menu[:menu.index("</div>")]
+    assert "agent" not in menu
+    assert 'id="ag-reconnect-ik"' in html
 
 
 def test_home_stage_and_side_column():
@@ -197,6 +208,72 @@ def test_overview_shows_an_rgbd_cameras_depth_after_its_colour():
     assert "nowrap" in _rule(css, ".ov-stage-cap:has(.depth-bar) b")
 
 
+def test_rail_keeps_its_order_and_marks_the_source_on_the_stage():
+    # 2026-12-20 user: clicking a thumbnail shows its source on the stage; no thumbnail moves.
+    # Each source keeps one thumbnail in tile order, the one on the stage included (marked .on).
+    js = _read("app.js")
+    stage = js[js.index("function renderStage()"):js.index("function thumbShow(")]
+    assert "if (key === active.key) continue;" not in stage
+    assert "tile.th" in stage and "stageStandIn(tile)" in stage
+    show = js[js.index("function thumbShow("):js.index("const THUMB_ICON")]
+    assert 'classList.toggle("on", on)' in show and '"aria-pressed"' in show
+    # A hiBench episode: the 3D world, the run's cameras, then the force view; none dropped.
+    bench = js[js.index("function benchCamThumbs("):js.index("function benchRail(")]
+    assert "for (const x of cams)" in bench and "filter(" not in bench
+    assert bench.index("ov-bench-3d-thumb") < bench.index("ov-bench-cam-") < bench.index("ov-bench-thumb")
+    force = js[js.index("function agentBenchForce("):js.index("document.addEventListener", js.index("function agentBenchForce("))]
+    assert "benchRail(benchCamThumbs(c, ft))" in force and "smallT" not in force
+    css = _read("app.css")
+    assert "var(--accent)" in _rule(css, ".ov-thumb.on::after")
+
+
+def test_featured_configs_show_no_depth():
+    # 2026-12-20 user: the featured configs (and their motion controls) show colour only.
+    js = _read("app.js")
+    depth = js[js.index("function depthCams("):js.index("// Under a depth view")]
+    assert "if (featuredSession(s)) return new Set();" in depth
+    feat = js[js.index("function featuredSession("):js.index("function depthCams(")]
+    assert "c.featured" in feat and "c.motion" in feat
+
+
+def test_featured_configs_show_no_force_view():
+    # 2026-12-21 user: no force / tactile source for the featured configs either; the rail
+    # and the force view take their sensors from forceSensors, not the session directly.
+    js = _read("app.js")
+    assert "featuredSession(s) ? [] : s.force_sensors" in js
+    keys = js[js.index("function tileKeys("):js.index("function buildOvTiles(")]
+    assert "forceSensors(s).length" in keys and "force_sensors" not in keys
+    assert "fv.setSensors(S.session.name, forceSensors(S.session));" in js
+
+
+def test_benchmarks_are_a_section_under_the_robots():
+    # 2026-12-21 user: no Benchmark button next to All; a section of its own under the robot
+    # cards, with its own search and filter, Featured = LIBERO, RoboDojo, LocoManiLab.
+    html = _read("index.html")
+    kinds = html[html.index('id="kind-filter"'):html.index('id="config-cards"')]
+    assert 'data-kind="benchmark"' not in kinds
+    sec = html[html.index('id="connect-bench"'):html.index("</section>", html.index('id="connect-bench"'))]
+    assert html.index('id="config-cards"') < html.index('id="connect-bench"')
+    for k in ("featured", "arm", "humanoid", "dog", ""):
+        assert f'data-kind="{k}"' in sec
+    assert 'id="bench-search"' in sec and 'id="bp-cards"' in sec
+    # The Bench page's run summary is #bench-cards; ids stay unique.
+    ids = re.findall(r'\bid="([^"]+)"', html)
+    assert len(ids) == len(set(ids)), sorted({i for i in ids if ids.count(i) > 1})
+    js = _read("app.js")
+    assert 'const BENCH_FEATURED = ["libero", "robodojo", "locomanilab"];' in js
+    assert '"hiui.bench.filter"' in js and 'if (kindFilter === "benchmark") kindFilter = "featured";' in js
+    assert 'kindFilter === "benchmark"' not in js.replace('if (kindFilter === "benchmark")', "")
+
+
+def test_picker_icons_are_emoji():
+    # The robot dog is the dog emoji, the microduck a teddy bear (user 2026-12-21); no drawn SVGs.
+    js = _read("app.js")
+    assert 'dog: "🐕"' in js and '"pollen-microduck": "🧸"' in js
+    assert "const glyph = configGlyph(c, g);" in js
+    assert "GLYPH_SVG" not in js and "glyph-svg" not in _read("app.css")
+
+
 def test_cameras_and_joints_have_no_nav_item():
     # Cameras are shown by the overview rail, and the Joints UI is reached from the home page's
     # base-attitude + parts panel, so neither has its own nav item for now. Both pages and their
@@ -267,11 +344,15 @@ def test_reset_is_in_the_robot_menu():
 
 def test_sidenav_is_an_icon_rail():
     css = _read("app.css")
-    assert "width: 64px" in _rule(css, ".sidenav")
+    assert "width: 72px" in _rule(css, ".sidenav")
     assert "display: none" in _rule(css, ".nav-group")
     phone = css[css.index("@media (max-width: 760px) {"):]
-    # The phone tab bar: five tabs, a gap, then the e-stop's own cell.
+    # The phone tab bar: five tabs, a gap, then the e-stop's own cell. Agent and Bench take no
+    # tab (user 2026-12-18: the phone layout waits, so the five tabs are Home, Info, Skills,
+    # Motion, Log).
     assert "repeat(5, minmax(0, 1fr)) 10px var(--es-cell)" in _rule(phone, ".sidenav")
+    assert "display: none" in _rule(
+        phone, '.sidenav a[data-page="agent"], .sidenav a[data-page="bench"]')
 
 
 def test_home_attitude_is_centred_and_hidden_for_a_fixed_base():
@@ -286,15 +367,25 @@ def test_home_attitude_is_centred_and_hidden_for_a_fixed_base():
     js = _read("app.js")
     assert '$(".ov-info .attitude").classList.toggle("fixed", !free)' in js
     # A new robot starts level: the previous one's tilt is cleared.
-    on = js[js.index("function onSession()"):js.index("async function disconnect()")]
+    on = js[js.index("function onSession()"):js.index("async function dropSession()")]
     assert '$("#horizon-g").removeAttribute("transform")' in on
 
 
 def test_status_bar_robot_name_follows_the_session():
     # Disconnecting sends no more stream frames, so onSession sets #sb-conn itself.
     js = _read("app.js")
-    on = js[js.index("function onSession()"):js.index("async function disconnect()")]
-    assert '$("#sb-conn").textContent' in on and 't("top.not_connected")' in on
+    on = js[js.index("function onSession()"):js.index("async function dropSession()")]
+    assert '$("#sb-conn").textContent = "● " + topRobot(s)' in on
+    top = js[js.index("function topRobot(s)"):js.index("function topRobotText()")]
+    assert 't("top.not_connected")' in top
+
+
+def test_top_bar_names_the_hibench_robot_during_an_episode():
+    # No robot session, a hiBench episode driven here: the top bar names its robot.
+    js = _read("app.js")
+    top = js[js.index("function topRobot(s)"):js.index("function onSession()")]
+    assert "AG.bench" in top and 't("top.bench_robot"' in top
+    assert "topRobotText(); }" in js   # redrawn when the episode starts or ends
 
 
 def test_hash_change_routes():
@@ -303,7 +394,8 @@ def test_hash_change_routes():
     assert 'window.addEventListener("hashchange"' in js
     h = js[js.index('window.addEventListener("hashchange"'):]
     h = h[:h.index("});")]
-    assert "want !== S.page" in h and "go(want)" in h
+    # The overview counts as a different place with its agent panel (#agent) than without.
+    assert "want === S.page" in h and "go(h)" in h
     assert "S.started = true" in js
 
 
@@ -311,6 +403,66 @@ def test_connect_search_matches_robot_and_kind():
     js = _read("app.js")
     m = js[js.index("function configMatches"):]
     m = m[:m.index("\n}")]
-    for field in ("c.name", "c.robot", "c.kind", "kindLabel(c.kind)"):
+    # The kind as the picker groups it (``group``: "dog" for a quadruped), raw and as shown.
+    for field in ("c.name", "c.robot", "c.group || c.kind", "kindLabel(g)"):
         assert field in m, field
     assert "replace(/[\\s_-]+/g, \" \")" in js  # space, _ and - are alike
+
+
+def test_agent_controls_are_on_the_overview():
+    # No agent page of its own: #agent is an alias of the overview, whose agent panel drives any
+    # simulated robot or a hiBench episode (hiui.agent.bench). The overview opens with no robot
+    # session while a hiBench episode is driven from hiUI.
+    js, html = _read("app.js"), _read("index.html")
+    assert 'id="page-agent"' not in html
+    for id_ in ("ov-agent", "ov-agent-info", "ag-groups", "ag-stop", "ag-takeover", "ag-handback", "ag-end"):
+        assert f'id="{id_}"' in html, id_
+    assert 'const PAGE_ALIAS = { agent: "overview" }' in js
+    line = js[js.index("const NO_ROBOT_PAGES"):]
+    line = line[:line.index(";")]
+    assert '"agent"' not in line and '"bench"' in line
+    g = js[js.index("function go(page)"):]
+    g = g[:g.index("\n}")]
+    assert "PAGE_ALIAS[page]" in g and '(page === "overview" && AG.bench)' in g
+    # #agent is the Agent nav item: it opens the panel; Home (#overview) closes it.
+    assert 'if (asked === "agent") agPanelSet(true)' in g
+    assert 'else if (asked === "overview") agPanelSet(false)' in g
+    # Any simulated robot gets the panel, not only one connected for the agent.
+    on = js[js.index("const agentOn = () =>"):]
+    on = on[:on.index("};")]
+    assert 's.mode === "sim"' in on and "agPanelOpen()" in on
+    # The old full-screen agent layout is gone; the panel turns animation off while it shows.
+    css = _read("app.css")
+    assert "body.agent-mode" not in css and "#page-agent" not in css
+    assert "body.agent-on, body.agent-on * { transition: none !important; animation: none !important; }" in css
+
+
+def test_a_benchmark_start_disconnects_the_robot():
+    # With a robot connected the pages show its sources, so the episode would never show
+    # (2026-12-21 user): the robot is disconnected once the run has started; a real one asks.
+    js = _read("app.js")
+    start = js[js.index("async function startBenchEpisode()"):js.index("async function connectConfig(")]
+    ask = start.index('robot.mode !== "sim" && !confirm(t("bp.confirm_disconnect"')
+    post = start.index('"/api/bench/catalog/start"')
+    drop = start.index("await dropSession()")
+    assert ask < post < drop
+    i18n = _read("i18n.js")
+    assert i18n.count('"bp.confirm_disconnect"') == 2
+
+
+def test_the_bench_wait_does_not_wait_on_the_launch_state():
+    # GET /api/bench/launch can take 25 s on a fresh server (hibench's suites): the wait loop
+    # checks the episode every second and reads the run's output on the side.
+    js = _read("app.js")
+    start = js[js.index("async function startBenchEpisode()"):js.index("async function connectConfig(")]
+    loop = start[start.index("const wait = async () => {"):]
+    assert "    readLaunch();" in loop and 'await api("/api/bench/launch")' not in loop
+
+
+def test_the_bench_stage_camera_tile_comes_back_after_3d():
+    # While the 3D world is on the stage, #ov-bench-tile is out of the document: looking it up
+    # by id gave null, and the stage showed the text "null" after a camera thumbnail was clicked.
+    js = _read("app.js")
+    force = js[js.index("function agentBenchForce(c)"):js.index("function agentBenchForce(c)") + 900]
+    assert "const tile = on3d ? bench3dTile() : AG.benchTile;" in force
+    assert '$("#ov-bench-tile")' not in force

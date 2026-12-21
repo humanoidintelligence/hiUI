@@ -4,6 +4,66 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。0.1.0 之前任何版本都可能有不兼容的改动，
 这类改动列在"移除"或"变更"下，并标 **不兼容**。
 
+## [0.0.9] - 2026-12-21
+
+agent 模式：给模型操作仿真机器人或 hiBench 回合的面板和 MCP 工具；评测区和 Bench 页能启动 hiBench 评测。要 hiRobot 0.0.18。
+
+### 新增
+
+- agent 模式的 MCP 工具：在 hiUI 自己的端口上 `POST /mcp`，把 agent 动作给调工具的 agent 用（hiAgent，或任何走
+  streamable HTTP 的 MCP 客户端）：`agent_capabilities`、`agent_observe`（状态和相机图）、`agent_act`、
+  `agent_result`、`agent_stop`，结果是 hi* 统一的 `{ok, code, message, data, frames}`。和面板是同一套动作；
+  人的接管和急停仍在页面上。开了账号（`--login`，或不只听本机）时要带 agent 账号的 token：
+  `Authorization: Bearer <token>`，用新命令 `hiui token issue|list|revoke` 签发和吊销；本机没开账号时不用
+  token。见接口文档"MCP 工具"。
+- agent 模式走路的速度能让机器人起步：不低于 hiWBC 实测的 `start_speed`（hiWBC 0.0.10 的
+  `profile_info()["locomotion"]`），所以 RP1、H2、Microduck 现在能走完 0.5 米、转完 45°。不能原地转的 PM01 和 T800
+  转向时同时往前走，一次转向最多 10 秒。
+- agent 模式下更多仿真机器人有末端按钮：hiUI 现在给 MuJoCo 能加载的任何配置加 `mink_ik`，不只是 `*_mujoco`
+  preset，一个层也能带多个本体（双臂）。用 hiRobot 0.0.18，54 个仿真配置里有 25 个能用（原来 11 个）。末端没有
+  坐标系的机器人还是没有；双臂（`franka_ur5e_dual`、`ur5e_dual`）要等 hiRobot 把合并后的 MuJoCo 模型给
+  `mink_ik`。会话的 `ik_note` 写明是哪种原因。
+- 机器人选择页的机器人卡片下面有**选择评测**：每个 hiBench 套件一张卡片（精选：LIBERO、RoboDojo、LocoManiLab），
+  有自己的搜索和筛选。点开选一个任务，**开始**在 hibench 的 agent 轨道上跑一个回合给 agent 面板用；这台机器上缺资源文件的
+  任务是灰的。开始前会先断开已经连着的机器人（真机先问一句）。
+- RoboDojo 回合的面板上有两条机械臂的移动按钮（要 hiBench 支持 `-o cartesian=true`），评测的每个相机（包括腕部相机）
+  都在侧边缩略图里；`agent_observe` 带 `camera` 可以看其中一个。
+- 评测回合在 3D 里显示整个仿真场景（hiBench 的 monitor 发场景时），不用连机器人。
+- agent 面板的末端、夹爪和底盘按钮排成手柄的样子；末端也能转；人用时有手的开合滑条。
+- 带力和触觉传感器的机器人显示力和触觉：力/力矩画成箭头、曲线或数字，触觉画成热力图或汇总。
+- 精选配置：`franka_fr3_hand_mujoco_ik`（带夹爪、相机和 IK 的机械臂）、`agilex_piper_dual_mujoco_ik`（带 IK 的
+  双 PiPER）、带 Dex3 手的 G1、小鸭子和 Go2 机器狗（新的"机器狗"筛选）。顶栏的机器人菜单有**切换配置**。
+- agent 模式（只在仿真里）：首页上的 agent 面板（`/#agent` 和 `hiui --page agent` 都打开它），给靠截图和点击
+  操作电脑的模型用：右边固定 440 像素宽的一栏大按钮，左边是文字状态，中间是相机或 3D 画面，面板显示时没有动画。每个按钮是一个有上限的动作（走、转、末端移动、夹爪、技能、保持），由服务端执行到结束，
+  结果写成文字；一次只跑一个动作。机器人菜单可以"以 agent 模式连接"、"交给 agent"、"从 agent 接管"。单 body 的
+  机械臂在 agent 模式下自动加上 hiRobot 的 `mink_ik`，末端按钮才能用（要 `hirobot[ik]`，Python 3.11 及以上）。
+  每个动作在 `$HIUI_HOME/agent/` 下记一行日志。接口见 `docs/api.zh-CN.md` 的"agent 模式"。
+- Bench 页（不用连机器人）：列出 `--bench DIR`（默认 `$HIUI_HOME/bench`）里的 hiBench 结果和一次评测的任务、回合。
+  找到 `hibench`（`$HIUI_HIBENCH` 或 `PATH`）时能启动、停止一次评测；hibench 支持 `--monitor` 时实时显示评测
+  （回合、步数、相机画面）。开了账号时要登录才能启动，`agent` 账号不能启动。见 `docs/features.zh-CN.md` 的"评测"。
+- agent 面板可以驱动 hiBench 回合，hiUI 里不用连机器人：仿真套件用策略
+  `examples/benchmark/hibench_policy.py:HiUiAgentPolicy` 跑时，首页显示这次评测的相机画面和面板；每个回合的机器人
+  听面板上的末端、夹爪、保持按钮，人可以用状态下面的按钮接管、交回或结束这一回合；agent 报告成功或失败（记下来，不计分）。见 `docs/api.zh-CN.md` 的"在 hiBench 回合上用 agent 模式"。
+- hiBench 回合上，套件收关节位置时 agent 面板也有关节"+"/"−"按钮，收底盘速度时有前进、转向按钮（人形还有横移），
+  和 hiUI 直接连机器人时一样。只收运动隐变量的套件没有按钮，状态里写明原因。
+- 账号多了 `agent` 角色（用户页"设为 agent"）：只能用 agent 接口、急停和只读请求。旧的用户文件读进来都是 `user`。
+- `examples/drive_agent_panel.py` 在无界面的 Chrome 里操作 agent 面板（不用 Playwright）：回放一个点击脚本
+  （`--fake`，不用模型），或让 OpenAI 或 Claude 的 computer use 模型点面板（`--model openai|anthropic`，要 API
+  key），或把 agent 接口作为工具给模型（`--mode api`）。每一步的截图和动作都存下来。用模型的两条路还没有对真的
+  API 跑过。见 `docs/api.zh-CN.md` 的"用模型操作面板"。
+
+### 变更
+
+- 机器人选择页默认每类机器人只显示一个配置（单臂 + 夹爪 + 相机、双臂、能走路的人形、玩具），即新的"精选"筛选；
+  筛选按钮是精选、机械臂、人形、全部，搜索时在全部配置里找。`GET /api/configs` 给出每个配置代表的类别 `featured`。
+- **要 hiRobot 0.0.18 或更新版本**（原来是 0.0.15）；`hiui[wbc]` 装 hiWBC 0.0.10 或更新版本（原来是 0.0.8）。
+- 侧栏顺序：首页、信息、技能、运控、Agent、日志（技能和运控对调，日志放最后）。Bench 页暂时没有侧栏入口，用
+  `#bench` 打开。手机底部标签栏仍是五格（首页、信息、技能、运控、日志），Agent 暂时没有标签。README 注明手机版还在开发中。
+- 相机画面改走页面的 WebSocket，不再每个相机一条 MJPEG 连接，相机多时不会占满浏览器的连接数。
+- 字和控件变大：正文 15 像素（原来 14），按钮高 36 像素（原来 32），侧边导航宽 72 像素（原来 64），状态栏 32 像素。
+- 副标题改成"hiAgent 框架的界面"（英文 "The Interface for the hiAgent Framework"），README、文档站、包描述、
+  `hiui --help` 都改了。
+
 ## [0.0.8] - 2026-12-15
 
 走路用的 extra 改从 PyPI 装 hiWBC。
@@ -159,6 +219,7 @@ RGB-D 相机的深度图，以及 hiRobot 新增的 Pollen Robotics 机器人。
   之后的账号等管理员批准。可以放在隧道或反向代理后面用。
 - 中英文界面，浅色和深色主题，手机布局。
 
+[0.0.9]: https://github.com/humanoidintelligence/hiUI/compare/v0.0.8...v0.0.9
 [0.0.8]: https://github.com/humanoidintelligence/hiUI/compare/v0.0.7...v0.0.8
 [0.0.7]: https://github.com/humanoidintelligence/hiUI/compare/v0.0.6...v0.0.7
 [0.0.6]: https://github.com/humanoidintelligence/hiUI/compare/v0.0.5...v0.0.6

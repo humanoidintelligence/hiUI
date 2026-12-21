@@ -5,6 +5,102 @@ User-facing changes in each hiUI (formerly hiApp) release, newest first. The for
 release may change the interface incompatibly; such changes are listed under
 "Removed" or "Changed" and marked **breaking**.
 
+## [0.0.9] - 2026-12-21
+
+Agent mode: a panel and MCP tools for a model to drive a simulated robot or a hiBench episode,
+and a benchmark section and Bench page that start hiBench runs. Needs hiRobot 0.0.18.
+
+### Added
+
+- `agent_observe` takes `camera` (a name from `cameras`): that camera's image instead of the
+  first one's, so an agent on a RoboDojo episode can look through the wrist cameras.
+- MCP tools for agent mode: `POST /mcp` on hiUI's own port serves the agent actions to an
+  agent that calls tools (hiAgent, any MCP client over streamable HTTP): `agent_capabilities`,
+  `agent_observe` (state and a camera image), `agent_act`, `agent_result` and `agent_stop`, with
+  the hi* result shape `{ok, code, message, data, frames}`. Same actions as the panel; the
+  person's take-over and e-stop stay on the page. With accounts (`--login`, or off this
+  machine) it needs an agent account's token, `Authorization: Bearer <token>`, issued and revoked
+  with the new `hiui token issue|list|revoke`; on this machine without accounts, no token. See the
+  API's "MCP tools".
+- Agent mode walks at speeds that start the robot: no slower than hiWBC's measured
+  `start_speed` (hiWBC 0.0.10, `profile_info()["locomotion"]`), so RP1, H2 and Microduck now
+  finish a 0.5 m walk and a 45° turn. PM01 and T800, which do not turn in place, walk forward
+  while they turn, with 10 s for a turn.
+- Agent mode gives end effector buttons to more simulated robots: hiUI now adds
+  `mink_ik` to any config MuJoCo loads, not only the `*_mujoco` presets, and one layer can
+  serve several bodies (two arms). With hiRobot 0.0.18, 25 of the 54 simulated configs get them
+  (11 before). Robots whose end effectors have no frame still get none, and two-body arms
+  (`franka_ur5e_dual`, `ur5e_dual`) wait for hiRobot to give `mink_ik` the combined MuJoCo
+  model; the session's `ik_note` says which.
+- **Choose a benchmark** on the robot picker, under the robot cards: one card per hiBench suite
+  (Featured: LIBERO, RoboDojo, LocoManiLab), with its own search and filter. A card opens a task
+  list and **Start** runs one episode for the agent panel on hibench's agent track; tasks whose
+  assets are missing here are greyed out. Starting disconnects a connected robot first (a real
+  one asks).
+- On a RoboDojo episode the panel has arm moves for both arms (with a hiBench that takes
+  `-o cartesian=true`), and every run camera, wrist cameras included, is on the rail;
+  `agent_observe` takes `camera` to look through one of them.
+- A benchmark episode shows its whole simulated scene in 3D (with a hiBench whose monitor
+  sends the scene), with no robot connected.
+- The agent panel's end effector, gripper and base buttons are laid out as a gamepad; end
+  effectors also turn; a person gets hand opening sliders.
+- Force and tactile display for robots with those sensors: wrench as arrows, curves or
+  numbers, tactile as a heat map or summary.
+- Featured configs: `franka_fr3_hand_mujoco_ik` (arm with gripper, cameras and IK) and
+  `agilex_piper_dual_mujoco_ik` (two PiPER arms with IK), the G1 with Dex3 hands, the duck and
+  the Go2 robot dog (a new Robot dog filter). The top bar's robot menu has **Switch config**.
+- Agent mode (simulation only): an agent panel on the home page (`/#agent` and
+  `hiui --page agent` open it) for a model that works a screen by screenshots and clicks: a
+  fixed 440 px column on the right with large labelled buttons, the status as text on the left,
+  the camera or 3D view in between, and no animation while it shows. Each button
+  is one bounded action (walk, turn, end effector move, gripper, skill, hold) that the server
+  runs to its end and reports in words; one action runs at a time. The robot menu can connect
+  in agent mode, hand the robot to the agent and take it back. A single-body arm gets
+  hiRobot's `mink_ik` in agent mode so its end effector buttons work (needs `hirobot[ik]`,
+  Python 3.11 or later). Each action is one log line under `$HIUI_HOME/agent/`. The API is
+  in `docs/api.md`, "Agent mode".
+- Bench page (no robot needed): the hiBench results under `--bench DIR` (default
+  `$HIUI_HOME/bench`), a run's tasks and episodes. With `hibench` found (`$HIUI_HIBENCH` or
+  `PATH`) it starts and stops one run; with a hibench that takes `--monitor` it shows the run
+  live (episode, steps, cameras). Starting needs a login when accounts are on; `agent` accounts
+  cannot start. See `docs/features.md`, "Bench".
+- The agent panel can drive a hiBench episode, with no robot connected in hiUI: run a
+  simulated suite with the policy `examples/benchmark/hibench_policy.py:HiUiAgentPolicy` and
+  the home page shows the run's camera with the panel; each episode's robot takes the panel's
+  end effector, gripper and hold buttons, and a person can take over, hand back or end the
+  episode from the buttons under the status; the agent reports success or failure (recorded,
+  not scored). See `docs/api.md`, "Agent mode
+  on a hiBench episode".
+- On a hiBench episode the agent panel also has joint "+"/"−" buttons when the suite takes
+  joint positions, and forward / turn buttons (sideways for a humanoid) when it takes base
+  velocity, as on a robot connected in hiUI. A suite that takes motion latents gets no buttons,
+  and the status says why.
+- An `agent` account role (users page, "Make agent"): it may use the agent routes, the e-stop
+  and read-only requests only. Existing user files read as role `user`.
+- `examples/drive_agent_panel.py` drives the agent panel in headless Chrome (no Playwright):
+  it replays a click script (`--fake`, no model) or lets OpenAI's or Claude's computer-use
+  model click the panel (`--model openai|anthropic`, needs the API key), or gives the model
+  the agent API as tools (`--mode api`). Every step's screenshot and action are saved. The
+  model paths have not been run against the real APIs yet. See `docs/api.md`, "Driving the
+  panel with a model".
+
+### Changed
+
+- The robot picker shows one config per kind of robot (arm with gripper and cameras, two
+  arms, walking humanoid, toy) under the new Featured filter; the
+  filters are Featured, Arm, Humanoid, All, and a search looks through all configs. `GET /api/configs` gives each config's `featured` kind.
+- **Requires hiRobot 0.0.18 or later** (was 0.0.15); `hiui[wbc]` installs hiWBC 0.0.10 or later (was 0.0.8).
+- Side nav order: Home, Info, Skills, Motion, Agent, Log (Skills and Motion swapped, Log
+  last). The Bench page has no side nav item for now: open it at `#bench`. The phone tab bar
+  keeps five tabs (Home, Info, Skills, Motion, Log); Agent has none there yet. The README notes
+  the phone layout is still in development.
+- Camera views come over the page's WebSocket instead of one MJPEG connection each, so many
+  cameras no longer use up the browser's connections.
+- Larger text and controls: body text 15 px (was 14), buttons 36 px tall (was 32), the side
+  nav 72 px wide (was 64), the status bar 32 px.
+- The subtitle is now "The Interface for the hiAgent Framework" (README, docs site, package
+  description, `hiui --help`).
+
 ## [0.0.8] - 2026-12-15
 
 The walking extra installs hiWBC from PyPI.
@@ -204,6 +300,7 @@ hiRobot's command lease and safety gate. Needs hiRobot 0.0.8 or later.
   proxy.
 - English and Chinese interface, light and dark theme; a phone layout.
 
+[0.0.9]: https://github.com/humanoidintelligence/hiUI/compare/v0.0.8...v0.0.9
 [0.0.8]: https://github.com/humanoidintelligence/hiUI/compare/v0.0.7...v0.0.8
 [0.0.7]: https://github.com/humanoidintelligence/hiUI/compare/v0.0.6...v0.0.7
 [0.0.6]: https://github.com/humanoidintelligence/hiUI/compare/v0.0.5...v0.0.6

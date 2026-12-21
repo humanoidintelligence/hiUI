@@ -1,4 +1,4 @@
-# hiUI: An App for hi-Series Agentic Robot Software Stacks
+# hiUI: The Interface for the hiAgent Framework
 
 **English** | [简体中文](./index.zh-CN.md) · [GitHub](https://github.com/humanoidintelligence/hiUI) · [Changelog](../CHANGELOG.md)
 

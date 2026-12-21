@@ -24,9 +24,11 @@ environment variable, listed here. `hiui --help` prints the same flags.
 | `--host ADDR` | `127.0.0.1` | Address to listen on. The default lets only this computer in. Any other address requires an account. |
 | `--port N` | `8600` | Port to listen on. |
 | `--no-browser` | off | Do not open a browser at start. |
-| `--page NAME` | `overview` | Page the browser opens on: `overview`, `motion`, `info`, `cameras`, `joints`, `skills` or `log`. |
+| `--page NAME` | `overview` | Page the browser opens on: `overview`, `motion`, `info`, `cameras`, `joints`, `skills`, `log`, `agent` or `bench`. |
 | `--login` | off | Require an account even when listening on this computer only. Use it behind a tunnel or reverse proxy. |
 | `--users FILE` | `$HIUI_HOME/users.json` | Accounts file. Used only when accounts are on. With `HIUI_HOME` unset that is `~/.cache/hiui/users.json`; older versions (when hiUI was called hiApp) kept it in `~/.cache/hiapp/users.json` or `~/.hiapp/users.json`, which is still used (with a note at start) until the new file exists. |
+| `--mcp-host NAME` | none | Another host name `/mcp` answers to besides the listening address, such as a tunnel's ([api.md](api.md#mcp-tools)). May repeat. |
+| `--bench DIR` | `$HIUI_HOME/bench` | Directory of hiBench results the Bench page lists. Runs started from the page write there too. |
 
 At start hiUI prints what it set up:
 
@@ -42,6 +44,10 @@ hiUI setup code: 1a2b3c4d  (no accounts yet: register the admin with this code)
 | Variable | Read by | Meaning |
 |---|---|---|
 | `HIUI_HOME` | hiUI | hiUI's data folder, `~/.cache/hiui` by default. The accounts file is `users.json` in it unless `--users` is given. The old name `HIAPP_HOME` is still read when `HIUI_HOME` is unset. |
+| `HIUI_BENCH_RESULTS` | hiUI | The default of `--bench`. |
+| `HIUI_HIBENCH` | hiUI | The `hibench` command the Bench page runs (a path or a command name). Unset: `hibench` on `PATH`. |
+| `HIUI_BENCH_STOP_S` | hiUI | Seconds between SIGINT and SIGTERM when a run is stopped from the page, 10 by default. |
+| `HIAGENT_MCP_TOKEN` | hiAgent | The MCP token hiAgent sends to hiUI's `/mcp` (`hiui token issue`, [api.md](api.md#mcp-tools)). |
 | `MUJOCO_GL` | MuJoCo | OpenGL backend for MuJoCo's camera rendering. Set `egl` (or `osmesa`) on a computer without a display. |
 | `NUMPY_MADVISE_HUGEPAGE` | numpy | `hiui` sets it to `0` at start unless it is already set. That avoids control-loop stalls over 20 ms from huge-page compaction while recordings are saved. Set it to `1` to keep numpy's default. |
 | `PYTHONUNBUFFERED` | Python | Set to `1` when hiUI's output goes to a file or a pipe, so the addresses above show up at once. |

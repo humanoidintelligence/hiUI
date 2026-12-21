@@ -1,4 +1,4 @@
-# hiUI：hi 系列智能体机器人软件栈的应用
+# hiUI：hiAgent 框架的界面
 
 [English](./index.md) | **简体中文** · [GitHub](https://github.com/humanoidintelligence/hiUI) · [更新日志](../CHANGELOG.zh-CN.md)
 

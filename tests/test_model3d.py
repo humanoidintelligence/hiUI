@@ -9,9 +9,9 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from hiui import model3d
+from hiui.robot import model3d
 from hiui.server import create_app
-from hiui.session import _rpy
+from hiui.robot.session import _rpy
 
 mujoco = pytest.importorskip("mujoco")
 
@@ -203,7 +203,7 @@ def test_unavailable_logged_once_per_session(caplog):
 
     cache = model3d.Cache(build=lambda c, j: model3d.Unavailable("load_failed", "/x/y/z.stl"))
     s = S()
-    with caplog.at_level("WARNING", logger="hiui.model3d"):
+    with caplog.at_level("WARNING", logger="hiui.robot.model3d"):
         cache.get(s), cache.get(s), cache.get(s)
     lines = [r.getMessage() for r in caplog.records]
     assert len(lines) == 1 and "load_failed" in lines[0] and "/x/y/z.stl" in lines[0]

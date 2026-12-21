@@ -15,6 +15,7 @@
   <!-- The 3D model view imports three.js on first use (vendored, works offline). -->
   <script type="importmap">{"imports": {"three": "/static/vendor/three/three.module.min.js"}}</script>
   <link rel="stylesheet" href="/static/app.css">
+  <link rel="stylesheet" href="/static/bench-picker.css">
 </head>
 <body>
   <header class="topbar" id="topbar">
@@ -29,7 +30,7 @@
         <span class="caret">▾</span>
       </div>
       <div class="menu" id="connect-menu" role="menu">
-        <button role="menuitem" id="mi-switch" data-i18n="top.switch_robot">Switch robot</button>
+        <button role="menuitem" id="mi-switch" data-i18n="top.switch_robot">Switch config</button>
         <button role="menuitem" id="mi-reset" data-i18n="ov.reset">Reset</button>
         <button role="menuitem" id="mi-disconnect" class="danger" data-i18n="top.disconnect">Disconnect</button>
       </div>
@@ -75,10 +76,14 @@
       <div class="nav-group" data-i18n="nav.robot">Robot</div>
       <a data-page="overview" class="needs-session"><i><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg></i><span data-i18n="nav.overview">Overview</span></a>
       <a data-page="info" class="needs-session"><i><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="7.5" r="1" fill="currentColor" stroke="none"/></svg></i><span data-i18n="nav.info">Info</span></a>
-      <a data-page="motion" class="needs-session motion-off"><i><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2"/><path d="M12 7v6l-3 7M12 13l3 7M7 10h10"/></svg></i><span data-i18n="nav.motion">Motion</span></a>
+      <a data-page="skills" class="needs-session"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></svg></i><span data-i18n="nav.skills">Skills</span></a>
       <a data-page="cameras" class="needs-session"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></i><span data-i18n="nav.cameras">Cameras</span></a>
       <a data-page="joints" class="needs-session"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="7" cy="17" r="2"/></svg></i><span data-i18n="nav.joints">Joints</span></a>
-      <a data-page="skills" class="needs-session"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></svg></i><span data-i18n="nav.skills">Skills</span></a>
+      <a data-page="motion" class="needs-session motion-off"><i><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2"/><path d="M12 7v6l-3 7M12 13l3 7M7 10h10"/></svg></i><span data-i18n="nav.motion">Motion</span></a>
+      <div class="nav-group" data-i18n="nav.bench_group">Evaluation</div>
+      <!-- Agent: the overview with its agent panel (any simulated robot, or a hiBench episode). -->
+      <a data-page="agent" class="disabled"><i><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01M9.5 16.5h5"/></svg></i><span data-i18n="nav.agent">Agent</span></a>
+      <a data-page="bench"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg></i><span data-i18n="nav.bench">Bench</span></a>
       <a data-page="log" class="needs-session"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h11M8 12h11M8 18h11"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg></i><span data-i18n="nav.log">Log</span></a>
     </nav>
 
@@ -96,12 +101,32 @@
         <div class="filters">
           <input id="config-search" data-i18n-placeholder="connect.search" autocomplete="off">
           <div class="seg" id="kind-filter">
-            <button data-kind="" class="on" data-i18n="connect.all">All</button>
-            <button data-kind="humanoid" data-i18n="kind.humanoid">Humanoid</button>
+            <!-- Featured: one config per kind of robot (the default). A search looks through all. -->
+            <button data-kind="featured" class="on" data-i18n="connect.featured">Featured</button>
             <button data-kind="arm" data-i18n="kind.arm">Arm</button>
+            <button data-kind="humanoid" data-i18n="kind.humanoid">Humanoid</button>
+            <button data-kind="dog" data-i18n="kind.dog">Robot dog</button>
+            <button data-kind="" data-i18n="connect.all">All</button>
           </div>
         </div>
         <div class="cards" id="config-cards"></div>
+        <!-- Benchmarks, under the robots: a robot in a hiBench scene; one episode of a task, for
+             the agent panel. Its own search and filter (by the suite's robot kind). -->
+        <div class="connect-bench" id="connect-bench">
+          <h2 data-i18n="bp.section">Choose a benchmark</h2>
+          <p class="muted" data-i18n="bp.intro"></p>
+          <div class="filters">
+            <input id="bench-search" data-i18n-placeholder="bp.search_suites" autocomplete="off">
+            <div class="seg" id="bench-filter">
+              <button data-kind="featured" class="on" data-i18n="connect.featured">Featured</button>
+              <button data-kind="arm" data-i18n="kind.arm">Arm</button>
+              <button data-kind="humanoid" data-i18n="kind.humanoid">Humanoid</button>
+              <button data-kind="dog" data-i18n="kind.dog">Robot dog</button>
+              <button data-kind="" data-i18n="connect.all">All</button>
+            </div>
+          </div>
+          <div class="cards" id="bp-cards"></div>
+        </div>
       </section>
 
       <!-- Overview -->
@@ -160,6 +185,36 @@
               <button class="btn" id="btn-hold" data-control data-i18n="ov.hold">Hold</button>
             </div>
           </div>
+          <!-- Agent panel: shown when an agent drives this page's robot (an agent sim session) or a
+               hiBench episode started from the Bench page. For a computer-use model reading
+               screenshots as much as for a person: fixed place and width, big labelled buttons,
+               every number as text, no motion (body.agent-on). Each button runs one bounded
+               action on the server (POST /api/agent/actions); the result is text. -->
+          <aside class="ov-agent" id="ov-agent" hidden>
+            <div class="ag-head">
+              <b class="ag-title" data-i18n="agent.title">AGENT</b>
+              <span class="ag-holder" id="ag-holder"></span>
+              <button class="ag-stop" id="ag-stop" data-i18n="agent.stop">STOP</button>
+            </div>
+            <div class="ag-banner" id="ag-banner"></div>
+            <div class="ag-box ag-last"><h2 data-i18n="agent.last">Last action</h2><div id="ag-last"></div></div>
+            <div id="ag-groups"></div>
+          </aside>
+          <!-- Under the stage: the agent's status as text, and the buttons a person uses (take
+               over, hand back, end the episode; not shown to an agent account). -->
+          <div class="ov-agent-info" id="ov-agent-info" hidden>
+            <div class="ag-status"><h2 data-i18n="agent.status">Status</h2><dl id="ag-status"></dl></div>
+            <div class="ag-person" id="ag-person">
+              <h2 data-i18n="agent.person">For people</h2>
+              <button class="btn" id="ag-takeover" data-i18n="agent.takeover">Take over</button>
+              <button class="btn" id="ag-handback" data-i18n="agent.hand_back">Hand back to agent</button>
+              <p class="ag-ik-why" id="ag-handback-why" hidden></p>
+              <button class="btn" id="ag-end" data-i18n="agent.end_episode">End this episode</button>
+              <!-- A robot with no end effector buttons: reconnect it with an IK layer (agent: true). -->
+              <p class="ag-ik-why" id="ag-ik-why" hidden></p>
+              <button class="btn" id="ag-reconnect-ik" data-i18n="agent.reconnect_ik" hidden>Reconnect with end-effector IK</button>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -194,6 +249,9 @@
           <button class="btn" id="btn-align" data-control data-i18n-title="jt.align_title" data-i18n="jt.align">Align to current pose</button>
           <button class="btn" id="btn-zero" data-control data-i18n="jt.zero">Zero</button>
         </div>
+        <!-- One opening slider per gripper or hand with a reading (0 closed .. 1 open). -->
+        <div class="panel grips" id="grip-box" hidden><h3 data-i18n="jt.grips">Grippers and hands</h3>
+          <div id="grip-rows"></div></div>
         <div class="joints-wrap">
           <div id="joint-groups"></div>
           <aside class="panel chart-panel">
@@ -262,6 +320,70 @@
         </div>
       </section>
 
+      <!-- hiBench: runs under the results directory (read-only), each run's tasks and episodes -->
+      <section class="page" id="page-bench">
+        <div class="page-head row">
+          <h1 data-i18n="bench.title">hiBench runs</h1>
+          <span class="muted" id="bench-count"></span>
+          <div class="spacer"></div>
+          <button class="btn small" id="btn-bench-reload" data-i18n="data.reload">Reload</button>
+        </div>
+        <p class="muted bench-root" id="bench-root"></p>
+        <div class="bench-wrap">
+          <!-- Start one hibench run (hiui.bench.run): admins and logged-in users, not agent accounts -->
+          <div class="panel bench-launch" id="bench-launch">
+            <div class="row bench-launch-head"><h2 data-i18n="bench.launch">Start an evaluation</h2><span class="spacer"></span>
+              <span class="muted" id="bench-hibench"></span>
+              <button class="btn small" id="btn-bench-suites" data-i18n="bench.recheck">Check suites again</button></div>
+            <p class="muted" id="bench-launch-why" hidden></p>
+            <form id="bench-form" class="bench-form" autocomplete="off">
+              <label class="wide"><span data-i18n="bench.suite">Suite</span><select id="bench-suite" required></select></label>
+              <label class="wide"><span data-i18n="bench.policy">Policy</span>
+                <input id="bench-policy" required maxlength="1024" placeholder="idle · pkg.module:Class · /path/policy.py:Class" data-i18n-placeholder="bench.policy_ph"></label>
+              <label><span data-i18n="bench.f_tasks">Tasks</span><input id="bench-tasks-f" maxlength="200" placeholder="0-9" data-i18n-placeholder="bench.tasks_ph"></label>
+              <label><span data-i18n="bench.f_trials">Trials</span><input id="bench-trials" type="number" min="1" max="10000" step="1"></label>
+              <label><span data-i18n="bench.f_max_steps">Max steps</span><input id="bench-max-steps" type="number" min="1" step="1"></label>
+              <label class="wide"><span data-i18n="bench.f_options">Suite options (-o)</span><input id="bench-options" placeholder="key=value key2=value2" data-i18n-placeholder="bench.kv_ph"></label>
+              <label class="wide"><span data-i18n="bench.f_policy_options">Policy options (-p)</span><input id="bench-popts" placeholder="key=value key2=value2" data-i18n-placeholder="bench.kv_ph"></label>
+              <label class="check"><input type="checkbox" id="bench-coe"><span data-i18n="bench.f_coe">Continue on error</span></label>
+              <div class="bench-form-actions">
+                <span class="muted" id="bench-suite-note"></span><span class="spacer"></span>
+                <button class="btn small" type="button" id="btn-bench-stop" data-i18n="bench.stop">Stop</button>
+                <button class="btn small primary" type="submit" id="btn-bench-start" data-i18n="bench.start">Start</button>
+              </div>
+            </form>
+            <div class="bench-proc" id="bench-proc" hidden>
+              <div class="row"><b id="bench-proc-title"></b><span class="spacer"></span><span class="bench-st" id="bench-proc-state"></span></div>
+              <pre class="bench-log" id="bench-log"></pre>
+            </div>
+            <div class="bench-live" id="bench-live" hidden>
+              <div class="row"><h2 data-i18n="bench.live">Live</h2><span class="spacer"></span><span class="bench-st" id="bench-live-state"></span></div>
+              <div class="bench-live-body" id="bench-live-body"></div>
+            </div>
+          </div>
+          <div class="panel bench-list"><table class="events"><thead><tr>
+            <th data-i18n="bench.run">Run</th><th data-i18n="bench.policy">Policy</th><th data-i18n="bench.state">State</th>
+            <th class="num" data-i18n="bench.progress">Episodes</th><th class="num" data-i18n="bench.macro">Success (macro)</th><th class="col-time" data-i18n="bench.started">Started</th></tr></thead>
+            <tbody id="bench-runs"></tbody></table>
+            <div class="empty" id="bench-empty"></div></div>
+          <div class="panel bench-view" id="bench-view" hidden>
+            <div class="bench-view-head"><b id="bench-open-name"></b><span class="spacer"></span><span class="muted" id="bench-open-meta"></span></div>
+            <div class="bench-cards" id="bench-cards"></div>
+            <h2 data-i18n="bench.tasks">Tasks</h2>
+            <table class="events"><thead><tr>
+              <th class="num">#</th><th data-i18n="bench.task">Task</th><th class="num" data-i18n="bench.rate">Success</th><th data-i18n="bench.ci">95% interval</th><th class="num" data-i18n="bench.progress">Episodes</th></tr></thead>
+              <tbody id="bench-tasks"></tbody></table>
+            <div class="row bench-ep-head"><h2 data-i18n="bench.episodes">Episodes</h2>
+              <button type="button" class="chip" id="bench-task-on" hidden></button><span class="spacer"></span>
+              <select id="bench-ended"></select></div>
+            <table class="events"><thead><tr>
+              <th class="num" data-i18n="bench.task_short">Task</th><th class="num" data-i18n="bench.trial">Trial</th><th class="num" data-i18n="bench.seed">Seed</th>
+              <th data-i18n="bench.result">Result</th><th data-i18n="bench.ended">Ended by</th><th class="num" data-i18n="bench.steps">Steps</th><th class="num" data-i18n="bench.wall">Wall (s)</th></tr></thead>
+              <tbody id="bench-eps"></tbody></table>
+          </div>
+        </div>
+      </section>
+
       <!-- Users (admins only) -->
       <section class="page" id="page-users">
         <div class="page-head"><h1 data-i18n="users.title">Users</h1>
@@ -309,6 +431,44 @@
     </form>
   </dialog>
 
+  <!-- Benchmark episode: pick a task (and trial) of a hiBench suite, start one episode. -->
+  <dialog id="dlg-bench">
+    <form method="dialog" class="dlg bp-dlg">
+      <h2 id="bp-title">Benchmark</h2>
+      <p class="muted" id="bp-sub"></p>
+      <div class="bp-row">
+        <label id="bp-variant-l"><span id="bp-variant-name"></span><select id="bp-variant"></select></label>
+        <input id="bp-search" autocomplete="off" data-i18n-placeholder="bp.search">
+      </div>
+      <div class="bp-tasks" id="bp-tasks" role="listbox"></div>
+      <div class="bp-row">
+        <label><span data-i18n="bp.trial">Trial</span><input id="bp-trial" type="number" min="0" value="0"></label>
+        <p class="muted bp-note" id="bp-note"></p>
+      </div>
+      <p class="warn" id="bp-why" hidden></p>
+      <p class="muted bp-note" id="bp-panel-note" hidden></p>
+      <div class="dlg-actions">
+        <button value="cancel" class="btn ghost" data-i18n="common.cancel">Cancel</button>
+        <button value="ok" class="btn primary" id="bp-ok" data-i18n="bp.start">Start episode</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- While a picked benchmark episode starts: the simulator takes tens of seconds. -->
+  <dialog id="dlg-bench-wait">
+    <form method="dialog" class="dlg bp-dlg">
+      <h2 id="bw-title">Starting</h2>
+      <p id="bw-state"></p>
+      <pre class="bw-log" id="bw-log"></pre>
+      <p class="warn" id="bw-err" hidden></p>
+      <div class="dlg-actions">
+        <button value="bench" class="btn ghost" id="bw-bench" data-i18n="bw.to_bench">Run output</button>
+        <button value="stop" class="btn danger" id="bw-stop" data-i18n="bw.stop">Cancel the run</button>
+        <button value="close" class="btn" id="bw-close" data-i18n="bw.close">Close</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- Confirm dialog (taking control of a real robot, running a skill) -->
   <dialog id="dlg-confirm">
     <form method="dialog" class="dlg">
@@ -350,6 +510,7 @@
       <button class="btn" id="btn-veil-reset" data-i18n="ov.reset">Reset</button></div>
   </div>
 
+  <script src="/static/force.js"></script>
   <script type="module" src="/static/app.js"></script>
 </body>
 </html>

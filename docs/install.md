@@ -38,7 +38,7 @@ python -m pip install --upgrade pip
 
 ## 2. Install hiRobot and hiUI
 
-hiUI drives robots through [hiRobot](https://github.com/humanoidintelligence/hiRobot) 0.0.15
+hiUI drives robots through [hiRobot](https://github.com/humanoidintelligence/hiRobot) 0.0.18
 or later. Both are on PyPI ([hiui](https://pypi.org/project/hiui/),
 [hirobot](https://pypi.org/project/hirobot/)):
 
@@ -104,7 +104,7 @@ In Sim hiUI takes control at once, so the joint sliders move the simulated robot
 pip install 'hiui[camera,wbc]'
 ```
 
-This installs [hiWBC](https://github.com/humanoidintelligence/hiWBC) 0.0.8 or later, the whole-body
+This installs [hiWBC](https://github.com/humanoidintelligence/hiWBC) 0.0.10 or later, the whole-body
 controllers that walk Unitree G1 (`unitree_g1_mujoco_standing`), Mondo Beni, EngineAI PM01 and
 T800, RoboParty RPO and RP1 (`<robot>_mujoco`). Each controller also needs its runtime and
 policy files; hiWBC says which and where. Connect the robot in Sim, then pick a controller
@@ -137,7 +137,7 @@ and cameras when one is.
 
 | What you see | What to do |
 |---|---|
-| `pip` cannot find `hirobot>=0.0.15` | Install hiRobot from PyPI first (step 2); with a mirror, add `-i https://pypi.org/simple`. |
+| `pip` cannot find `hirobot>=0.0.18` | Install hiRobot from PyPI first (step 2); with a mirror, add `-i https://pypi.org/simple`. |
 | `address already in use` | Another program uses port 8600: `hiui --port 8601`. |
 | A card says **Model not installed** | Run the command on the card, or `hirobot assets fetch --all` (step 4). |
 | The camera tiles stay black on a server | Start with `MUJOCO_GL=egl` (step 6). |

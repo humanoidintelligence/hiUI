@@ -1,3 +1,3 @@
-"""hiUI: an app for hi-Series agentic robot software stacks."""
+"""hiUI: the interface for the hiAgent framework."""
 
-__version__ = "0.0.8"
+__version__ = "0.0.9"

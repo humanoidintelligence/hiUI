@@ -1,0 +1,517 @@
+{
+  "tool": "hibench describe",
+  "schema": 1,
+  "suites": [
+    {
+      "suite": "robodojo",
+      "options": {},
+      "simulator": "isaacsim",
+      "robot": {
+        "name": "robodojo-dual-x5",
+        "kind": "arm",
+        "dofs": 12,
+        "joints": [
+          "left_joint1",
+          "left_joint2",
+          "left_joint3",
+          "left_joint4",
+          "left_joint5",
+          "left_joint6",
+          "right_joint1",
+          "right_joint2",
+          "right_joint3",
+          "right_joint4",
+          "right_joint5",
+          "right_joint6"
+        ],
+        "floating_base": false,
+        "end_effectors": [
+          {
+            "name": "left",
+            "gripper": true
+          },
+          {
+            "name": "right",
+            "gripper": true
+          }
+        ],
+        "cameras": [
+          {
+            "name": "cam_head",
+            "width": 640,
+            "height": 480
+          },
+          {
+            "name": "cam_left_wrist",
+            "width": 640,
+            "height": 480
+          },
+          {
+            "name": "cam_right_wrist",
+            "width": 640,
+            "height": 480
+          }
+        ],
+        "control_hz": 25,
+        "action_modes": [
+          "position"
+        ]
+      },
+      "provides_robot": true,
+      "variants": null,
+      "tasks": [
+        {
+          "id": 0,
+          "name": "stack_bowls",
+          "instruction": "Stack the three bowls together.",
+          "trials": 25,
+          "max_steps": 800,
+          "max_wall_s": null
+        },
+        {
+          "id": 1,
+          "name": "stack_bowls_random",
+          "instruction": "Stack the three bowls together.",
+          "trials": 25,
+          "max_steps": 800,
+          "max_wall_s": null
+        },
+        {
+          "id": 2,
+          "name": "push_T",
+          "instruction": "Push the T-shaped block to align it precisely with the gray T-shaped pad.",
+          "trials": 25,
+          "max_steps": 600,
+          "max_wall_s": null
+        },
+        {
+          "id": 3,
+          "name": "push_T_random",
+          "instruction": "Push the T-shaped block to align it precisely with the gray T-shaped pad.",
+          "trials": 25,
+          "max_steps": 600,
+          "max_wall_s": null
+        },
+        {
+          "id": 4,
+          "name": "pack_objects_into_box",
+          "instruction": "Place all the objects into the box with their front sides facing left.",
+          "trials": 25,
+          "max_steps": 1300,
+          "max_wall_s": null
+        },
+        {
+          "id": 5,
+          "name": "pack_objects_into_box_random",
+          "instruction": "Place all the objects into the box with their front sides facing left.",
+          "trials": 25,
+          "max_steps": 1300,
+          "max_wall_s": null
+        },
+        {
+          "id": 6,
+          "name": "fold_clothes",
+          "instruction": "Fold the clothes neatly.",
+          "trials": 25,
+          "max_steps": 500,
+          "max_wall_s": null
+        },
+        {
+          "id": 7,
+          "name": "fold_clothes_random",
+          "instruction": "Fold the clothes neatly.",
+          "trials": 25,
+          "max_steps": 500,
+          "max_wall_s": null
+        },
+        {
+          "id": 8,
+          "name": "hang_mugs",
+          "instruction": "Hang all the mugs on the mug rack.",
+          "trials": 25,
+          "max_steps": 800,
+          "max_wall_s": null
+        },
+        {
+          "id": 9,
+          "name": "hang_mugs_random",
+          "instruction": "Hang all the mugs on the mug rack.",
+          "trials": 25,
+          "max_steps": 800,
+          "max_wall_s": null
+        },
+        {
+          "id": 10,
+          "name": "sweep_blocks",
+          "instruction": "Pick up the broom, hand it over to the right hand, then use the dustpan to sweep the blocks.",
+          "trials": 25,
+          "max_steps": 1000,
+          "max_wall_s": null
+        },
+        {
+          "id": 11,
+          "name": "sweep_blocks_random",
+          "instruction": "Pick up the broom, hand it over to the right hand, then use the dustpan to sweep the objects.",
+          "trials": 25,
+          "max_steps": 1000,
+          "max_wall_s": null
+        },
+        {
+          "id": 12,
+          "name": "pour_liquid_into_cup",
+          "instruction": "Pour the liquid from the bottle into the cup.",
+          "trials": 25,
+          "max_steps": 400,
+          "max_wall_s": null
+        },
+        {
+          "id": 13,
+          "name": "pour_liquid_into_cup_random",
+          "instruction": "Pour the liquid from the bottle into the cup.",
+          "trials": 25,
+          "max_steps": 400,
+          "max_wall_s": null
+        },
+        {
+          "id": 14,
+          "name": "make_toast",
+          "instruction": "Pick up two slices of bread, place them into the toaster, and press the lever down.",
+          "trials": 25,
+          "max_steps": 1400,
+          "max_wall_s": null
+        },
+        {
+          "id": 15,
+          "name": "make_toast_random",
+          "instruction": "Pick up two slices of bread, place them into the toaster, and press the lever down.",
+          "trials": 25,
+          "max_steps": 1400,
+          "max_wall_s": null
+        },
+        {
+          "id": 16,
+          "name": "arrange_largest_number",
+          "instruction": "Arrange the numbers from left to right to form the largest possible number, and place them on the pad.",
+          "trials": 25,
+          "max_steps": 1050,
+          "max_wall_s": null
+        },
+        {
+          "id": 17,
+          "name": "arrange_largest_number_random",
+          "instruction": "Arrange the numbers from left to right to form the largest possible number, and place them on the pad.",
+          "trials": 25,
+          "max_steps": 1050,
+          "max_wall_s": null
+        },
+        {
+          "id": 18,
+          "name": "sort_nesting_dolls_by_size",
+          "instruction": "Arrange the five nesting dolls in a row from left to right, from smallest to largest.",
+          "trials": 25,
+          "max_steps": 1050,
+          "max_wall_s": null
+        },
+        {
+          "id": 19,
+          "name": "sort_nesting_dolls_by_size_random",
+          "instruction": "Arrange the five nesting dolls in a row from left to right, from smallest to largest.",
+          "trials": 25,
+          "max_steps": 1050,
+          "max_wall_s": null
+        },
+        {
+          "id": 20,
+          "name": "store_laptop_and_headphones",
+          "instruction": "Hang the headphones on the headphone stand, close the laptop, then place it into the vertical laptop stand.",
+          "trials": 25,
+          "max_steps": 800,
+          "max_wall_s": null
+        },
+        {
+          "id": 21,
+          "name": "store_laptop_and_headphones_random",
+          "instruction": "Hang the headphones on the headphone stand, close the laptop, then place it into the vertical laptop stand.",
+          "trials": 25,
+          "max_steps": 800,
+          "max_wall_s": null
+        },
+        {
+          "id": 22,
+          "name": "stack_blocks",
+          "instruction": "Stack the three blocks with different textures.",
+          "trials": 25,
+          "max_steps": 550,
+          "max_wall_s": null
+        },
+        {
+          "id": 23,
+          "name": "stack_blocks_random",
+          "instruction": "Stack the three blocks with different textures.",
+          "trials": 25,
+          "max_steps": 550,
+          "max_wall_s": null
+        },
+        {
+          "id": 24,
+          "name": "cover_blocks",
+          "instruction": "Cover the blocks from left to right, remember their colors, then uncover them in the order: red, green, and blue.",
+          "trials": 50,
+          "max_steps": 800,
+          "max_wall_s": null
+        },
+        {
+          "id": 25,
+          "name": "match_and_pick_from_conveyor",
+          "instruction": "Remember the first object on the conveyor, then pick the matching object when it appears again.",
+          "trials": 50,
+          "max_steps": 700,
+          "max_wall_s": null
+        },
+        {
+          "id": 26,
+          "name": "swap_blocks",
+          "instruction": "Swap the two blocks using the empty mat, pressing the button after each move.",
+          "trials": 50,
+          "max_steps": 700,
+          "max_wall_s": null
+        },
+        {
+          "id": 27,
+          "name": "swap_T",
+          "instruction": "Pick up the two T-shaped blocks, swap their positions, and place them back with the correct orientations.",
+          "trials": 50,
+          "max_steps": 400,
+          "max_wall_s": null
+        },
+        {
+          "id": 28,
+          "name": "press_by_number",
+          "instruction": "The robot presses each red button as many times as its card shows, left first, tapping blue to confirm each count. After the second confirmation, it returns both arms to their starting positions.",
+          "trials": 50,
+          "max_steps": 700,
+          "max_wall_s": null
+        },
+        {
+          "id": 29,
+          "name": "imitate_sorting_sequence",
+          "instruction": "Observe the object placement order, remember it, then place the corresponding objects into the basket in the same order.",
+          "trials": 50,
+          "max_steps": 1600,
+          "max_wall_s": null
+        },
+        {
+          "id": 30,
+          "name": "fasten_screws",
+          "instruction": "Screw each nut onto the bolt of the same color.",
+          "trials": 50,
+          "max_steps": 1900,
+          "max_wall_s": null
+        },
+        {
+          "id": 31,
+          "name": "plug_in_charger",
+          "instruction": "Plug the charger into the power strip.",
+          "trials": 50,
+          "max_steps": 400,
+          "max_wall_s": null
+        },
+        {
+          "id": 32,
+          "name": "insert_tubes",
+          "instruction": "Insert the three tubes into the rack one by one.",
+          "trials": 50,
+          "max_steps": 500,
+          "max_wall_s": null
+        },
+        {
+          "id": 33,
+          "name": "pour_balls_into_vase",
+          "instruction": "Pour all the balls from the cup into the vase.",
+          "trials": 50,
+          "max_steps": 600,
+          "max_wall_s": null
+        },
+        {
+          "id": 34,
+          "name": "play_Xylophone",
+          "instruction": "Pick up the mallet and strike all xylophone keys from left to right.",
+          "trials": 50,
+          "max_steps": 500,
+          "max_wall_s": null
+        },
+        {
+          "id": 35,
+          "name": "deposit_coin",
+          "instruction": "Pick up the coin from the holder and insert it precisely into the coin bank.",
+          "trials": 50,
+          "max_steps": 300,
+          "max_wall_s": null
+        },
+        {
+          "id": 36,
+          "name": "insert_key",
+          "instruction": "Pick up the key, hand it over to the other hand, insert it into the keyhole, then turn it.",
+          "trials": 50,
+          "max_steps": 300,
+          "max_wall_s": null
+        },
+        {
+          "id": 37,
+          "name": "build_tower",
+          "instruction": "Build a tower using the wooden blocks and wooden boards.",
+          "trials": 50,
+          "max_steps": 1050,
+          "max_wall_s": null
+        },
+        {
+          "id": 38,
+          "name": "fill_pen_holder",
+          "instruction": "Hold the pen holder with one hand, place all pens into it with the other hand, then put it back down.",
+          "trials": 50,
+          "max_steps": 1100,
+          "max_wall_s": null
+        },
+        {
+          "id": 39,
+          "name": "classify_objects",
+          "instruction": "Sort the objects by category into the three baskets.",
+          "trials": 50,
+          "max_steps": 1100,
+          "max_wall_s": null
+        },
+        {
+          "id": 40,
+          "name": "put_bottles_into_dustbin",
+          "instruction": "Pick up the bottles and throw them into the dustbin, using handover when needed.",
+          "trials": 50,
+          "max_steps": 700,
+          "max_wall_s": null
+        },
+        {
+          "id": 41,
+          "name": "play_tic_tac_toe",
+          "instruction": "Play tic-tac-toe as the first player and fill the board with the opponent.",
+          "trials": 50,
+          "max_steps": 1100,
+          "max_wall_s": null
+        },
+        {
+          "id": 42,
+          "name": "fill_egg_holder",
+          "instruction": "Place the four eggs from the basket into the egg holder, then close the lid.",
+          "trials": 50,
+          "max_steps": 700,
+          "max_wall_s": null
+        },
+        {
+          "id": 43,
+          "name": "organize_table",
+          "instruction": "Place the alarm clock on the drawer, put the figurine on the stand, place the mouse on the mouse pad, and push the keyboard into the frame.",
+          "trials": 50,
+          "max_steps": 1000,
+          "max_wall_s": null
+        },
+        {
+          "id": 44,
+          "name": "make_kong",
+          "instruction": "Wait for the opponent to discard a tile, then declare a kong with the matching tiles.",
+          "trials": 50,
+          "max_steps": 600,
+          "max_wall_s": null
+        },
+        {
+          "id": 45,
+          "name": "play_stacking_toy",
+          "instruction": "Place all stacking toy pieces onto the correct pegs.",
+          "trials": 50,
+          "max_steps": 1200,
+          "max_wall_s": null
+        },
+        {
+          "id": 46,
+          "name": "align_blocks",
+          "instruction": "Use the set square to push the three blocks into a straight, aligned row, then reset the robot arm.",
+          "trials": 50,
+          "max_steps": 200,
+          "max_wall_s": null
+        },
+        {
+          "id": 47,
+          "name": "general_pickup",
+          "instruction": "Pick up the <target> by 10 cm.",
+          "trials": 50,
+          "max_steps": 200,
+          "max_wall_s": null
+        },
+        {
+          "id": 48,
+          "name": "solve_equation",
+          "instruction": "Complete the equation by selecting the correct missing number or operator and placing it on the pad, then reset the robot arm.",
+          "trials": 50,
+          "max_steps": 300,
+          "max_wall_s": null
+        },
+        {
+          "id": 49,
+          "name": "stack_blocks_by_language",
+          "instruction": "Stack the blocks from bottom to top in the order of <color>, <color>, and <color>, then reset the robot arm.",
+          "trials": 50,
+          "max_steps": 400,
+          "max_wall_s": null
+        },
+        {
+          "id": 50,
+          "name": "classify_objects_by_language",
+          "instruction": "Put <category> objects into the left basket, <category> objects into the middle basket, and <category> objects into the right basket, then reset the robot arm.",
+          "trials": 50,
+          "max_steps": 1100,
+          "max_wall_s": null
+        },
+        {
+          "id": 51,
+          "name": "pick_from_conveyor_by_image",
+          "instruction": "Lift the basket more than 8 cm, identify the target object on the conveyor according to the image on the board, pick it up, and place it into the basket.",
+          "trials": 50,
+          "max_steps": 700,
+          "max_wall_s": null
+        },
+        {
+          "id": 52,
+          "name": "store_tools_in_toolbox",
+          "instruction": "Place each tool into its matching position in the toolbox, then reset the robot arm.",
+          "trials": 50,
+          "max_steps": 900,
+          "max_wall_s": null
+        },
+        {
+          "id": 53,
+          "name": "pour_by_language",
+          "instruction": "Pour the liquid from each <color> bottle into its <color> bowl, first to third, then reset the robot arm.",
+          "trials": 50,
+          "max_steps": 800,
+          "max_wall_s": null
+        }
+      ],
+      "trials": 25,
+      "one_episode": [
+        "--tasks",
+        "{task}",
+        "--trials",
+        "1",
+        "--first-trial",
+        "{trial}"
+      ],
+      "ready": {
+        "ok": false,
+        "reason": "robodojo-root: export ROBODOJO_ROOT=<the RoboDojo checkout, with its Assets/ downloaded>; see docs/benchmarks/robodojo.md#environment",
+        "env": "hibench-robodojo",
+        "prefix": "/opt/conda/envs/hibench-robodojo",
+        "python": "/opt/conda/envs/hibench-robodojo/bin/python",
+        "missing": [
+          "robodojo-root"
+        ]
+      }
+    }
+  ]
+}

@@ -376,6 +376,32 @@ class Model:
             mj.mj_kinematics(m, d)
             return np.hstack([d.xpos[self.bodies], d.xquat[self.bodies]])
 
+    def pose_qpos(self, qpos: Optional[Sequence[float]]) -> np.ndarray:
+        """Each drawn body's pose (as :meth:`pose`) with the model's whole ``qpos`` set to
+        ``qpos`` (a benchmark world's joint positions); ``None`` or another length: ``qpos0``."""
+        m, d, mj = self.m, self._d, self._mj
+        with self._lock:
+            d.qpos[:] = m.qpos0
+            if qpos is not None and len(qpos) == m.nq:
+                q = np.asarray(qpos, dtype=float)
+                if np.all(np.isfinite(q)):
+                    d.qpos[:] = q
+            mj.mj_kinematics(m, d)
+            return np.hstack([d.xpos[self.bodies], d.xquat[self.bodies]])
+
+
+def scene(xml: str) -> Union["Model", Unavailable]:
+    """A benchmark episode's whole world (hiBench's monitor ``scene`` event: MJCF with
+    absolute asset paths) for drawing, or why not. It is posed by :meth:`Model.pose_qpos`."""
+    try:
+        import mujoco
+    except ImportError as e:
+        return Unavailable("no_mujoco", _error(e))
+    try:
+        return Model(mujoco.MjModel.from_xml_string(xml), [])
+    except Exception as e:  # noqa: BLE001 - a missing mesh file, an MJCF this MuJoCo refuses
+        return Unavailable("load_failed", _error(e))
+
 
 def quat_from_rpy(rpy: Optional[Sequence[float]]) -> Optional[List[float]]:
     """``[x, y, z, w]`` of roll, pitch, yaw (rad), the inverse of the session's ``base_rpy``."""

@@ -5,9 +5,9 @@ import os
 import pytest
 from fastapi.testclient import TestClient
 
-from hiui import session as session_mod
+from hiui.robot import session as session_mod
 from hiui.server import create_app
-from hiui.session import Session, sim_plan
+from hiui.robot.session import Session, sim_plan
 
 pytest.importorskip("mujoco")
 
@@ -96,7 +96,8 @@ def _preset_without_model(tmp_path, mjcf=None):
     """A ``*_mujoco``-style preset (its own ``sim:``) whose MJCF is ``mjcf``, by default a
     file that is not on this machine."""
     mjcf = mjcf or tmp_path / "missing" / "so100.xml"
-    path = tmp_path / f"so100_{mjcf.stem}_mujoco.yaml"
+    stem = str(mjcf).rsplit("/", 1)[-1].rsplit(".", 1)[0]
+    path = tmp_path / f"so100_{stem}_mujoco.yaml"
     path.write_text(f"""
 assembly:
   name: so100-nomodel
@@ -131,6 +132,21 @@ def test_a_preset_without_its_model_says_so_and_does_not_connect(tmp_path):
     assert client.post("/api/session", json={"config": config, "mode": "sim"}).status_code == 409
     assert client.get("/api/session").json()["connected"] is True
     client.delete("/api/session")
+
+
+def test_a_preset_whose_model_package_is_not_installed_says_so(tmp_path):
+    """A ``pkg://`` model of a package that is not installed: refused as model_missing (409)
+    with the package to install, not a 500 when MuJoCo starts."""
+    from hiui.server import missing_model
+
+    config = _preset_without_model(tmp_path, "pkg://hiui_no_such_pkg/mjcf/robot.xml")
+    why = missing_model(config)
+    assert "not installed" in why and "robot.xml" in why and "hiui_no_such_pkg" in why
+    client = TestClient(create_app())
+    r = client.post("/api/session", json={"config": config, "mode": "sim"})
+    assert r.status_code == 409 and r.json()["code"] == "model_missing", r.text
+    # A package that is installed: its path is a file, and that file is there.
+    assert missing_model(_preset_without_model(tmp_path, "pkg://hiui/web/index.html")) == ""
 
 
 def test_the_missing_model_hint_is_hirobots_when_it_has_one(monkeypatch):

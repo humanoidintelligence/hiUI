@@ -1,0 +1,11 @@
+[
+  {"expect": "agent (a person can take over)"},
+  {"click": "Up 2 cm"},
+  {"expect": "reached"},
+  {"click": "Forward 2 cm"},
+  {"expect": "reached"},
+  {"click": "Down 2 cm"},
+  {"expect": "reached"},
+  {"click": "Hold"},
+  {"expect": "holding still"}
+]

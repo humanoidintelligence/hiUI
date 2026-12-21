@@ -5,7 +5,8 @@ import pytest
 from fastapi.testclient import TestClient
 from test_i18n import PLACEHOLDER, _tables
 
-from hiui import auth, monitor
+from hiui import auth
+from hiui.robot import monitor
 from hiui.auth import AuthError, UserStore
 from hiui.server import create_app
 

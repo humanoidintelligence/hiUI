@@ -1,0 +1,11 @@
+[
+  {"expect": "put the cube in the bowl"},
+  {"click": "Forward 2 cm"},
+  {"expect": "done"},
+  {"click": "Close"},
+  {"expect": "asked"},
+  {"click": "Up 2 cm"},
+  {"expect": "done"},
+  {"click": "Report: failure"},
+  {"expect": "reported failure (not scored)"}
+]

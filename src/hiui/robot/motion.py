@@ -62,7 +62,7 @@ def _base_and_layer(ref: str, files: Mapping[Path, str]) -> Optional[Tuple[str, 
 def _profile_info(profile: str, layer: Mapping[str, Any]) -> Dict[str, Any]:
     """hiWBC's facts on ``profile`` without loading a checkpoint; ``None`` for what is unknown."""
     out: Dict[str, Any] = {"description": "", "joint_names": None, "velocity_limits": None,
-                           "missing_files": None}
+                           "locomotion": None, "missing_files": None}
     try:
         import hiwbc
     except ImportError:
@@ -97,7 +97,20 @@ def _option(name: str, layer: Mapping[str, Any], base_joints: Optional[List[str]
         "joint_names": names, "free_joints": free,
         "velocity_limits": None if limits is None else [[float(v) for v in a] for a in limits],
         "missing_files": None if missing is None else [str(f) for f in missing],
+        "locomotion": info.get("locomotion"),
     }
+
+
+def locomotion(ref: str) -> Optional[Dict[str, Any]]:
+    """hiWBC's start hints for the ``wbc`` layer in ``ref``'s own YAML (hiWBC 4d46a06's
+    ``profile_info()["locomotion"]``: ``start_speed`` per axis, ``turn_in_place``), or
+    ``None``: no such layer, not measured, or an older hiWBC."""
+    layers = _raw(ref).get("layers") or []
+    wbc = [e for e in layers if isinstance(e, dict) and e.get("type") == "wbc"]
+    if not wbc:
+        return None
+    hints = _profile_info(str(wbc[0].get("profile", "")), wbc[0]).get("locomotion")
+    return dict(hints) if isinstance(hints, Mapping) else None
 
 
 def joint_names(ref: str) -> Optional[List[str]]:

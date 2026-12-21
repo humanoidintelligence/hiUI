@@ -23,9 +23,11 @@ hiUI 没有配置文件，所有设置都是 `hiui` 的命令行参数或环境�
 | `--host ADDR` | `127.0.0.1` | 监听地址。默认只有本机能连；其他地址都要账号。 |
 | `--port N` | `8600` | 监听端口。 |
 | `--no-browser` | 关 | 启动时不打开浏览器。 |
-| `--page NAME` | `overview` | 浏览器打开的页面：`overview`、`motion`、`info`、`cameras`、`joints`、`skills` 或 `log`。 |
+| `--page NAME` | `overview` | 浏览器打开的页面：`overview`、`motion`、`info`、`cameras`、`joints`、`skills`、`log`、`agent` 或 `bench`。 |
 | `--login` | 关 | 只听本机时也要账号。经过隧道或反向代理时用。 |
 | `--users FILE` | `$HIUI_HOME/users.json` | 账号文件，只在开了账号时用。没设 `HIUI_HOME` 时是 `~/.cache/hiui/users.json`。旧版（hiUI 那时叫 hiApp）放在 `~/.cache/hiapp/users.json` 或 `~/.hiapp/users.json`；新文件还没有时继续用旧文件，启动时提示一句。 |
+| `--mcp-host NAME` | 无 | 除监听地址外 `/mcp` 还接受的主机名，比如隧道的（[api.zh-CN.md](api.zh-CN.md#mcp-工具)）。可以给多次。 |
+| `--bench DIR` | `$HIUI_HOME/bench` | 评测页列出的 hiBench 结果目录。从页面启动的评测也写在这里。 |
 
 启动时 hiUI 打印它准备好的东西：
 
@@ -41,6 +43,10 @@ hiUI setup code: 1a2b3c4d  (no accounts yet: register the admin with this code)
 | 变量 | 谁读 | 作用 |
 |---|---|---|
 | `HIUI_HOME` | hiUI | hiUI 的数据目录，默认 `~/.cache/hiui`。没给 `--users` 时，账号文件是其中的 `users.json`。没设 `HIUI_HOME` 时仍读旧名 `HIAPP_HOME`。 |
+| `HIUI_BENCH_RESULTS` | hiUI | `--bench` 的默认值。 |
+| `HIUI_HIBENCH` | hiUI | 评测页运行的 `hibench` 命令（路径或命令名）。没设时用 `PATH` 上的 `hibench`。 |
+| `HIUI_BENCH_STOP_S` | hiUI | 从页面停止评测时，SIGINT 和 SIGTERM 之间等的秒数，默认 10。 |
+| `HIAGENT_MCP_TOKEN` | hiAgent | hiAgent 发给 hiUI `/mcp` 的 MCP token（`hiui token issue`，[api.zh-CN.md](api.zh-CN.md#mcp-工具)）。 |
 | `MUJOCO_GL` | MuJoCo | MuJoCo 渲染相机用的 OpenGL 后端。没有显示器的电脑上设成 `egl`（或 `osmesa`）。 |
 | `NUMPY_MADVISE_HUGEPAGE` | numpy | 没设时 `hiui` 启动时设成 `0`，避免保存录制时大页内存整理让控制循环卡顿超过 20 ms。设成 `1` 保留 numpy 的默认行为。 |
 | `PYTHONUNBUFFERED` | Python | hiUI 的输出写到文件或管道时设成 `1`，上面的地址才会马上出现。 |

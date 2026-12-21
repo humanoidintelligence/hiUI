@@ -41,7 +41,7 @@ references/*
 !references/README.md
 
 # Benchmark task data and simulator assets, pulled in separately
-data/
+/data/
 
 # Logs & runtime artifacts
 *.log

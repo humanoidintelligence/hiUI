@@ -28,6 +28,10 @@ MAX_FAILS = 5
 FAIL_WINDOW = 300.0
 
 NAME_RE = re.compile(r"^[A-Za-z0-9_.-]{1,32}$")
+#: Account roles. An ``agent`` account (a model driving the agent panel) may only use agent
+#: actions, the e-stop and read-only requests (``hiui.server.agent_may``). Accounts saved
+#: before roles existed read as ``user``.
+ROLES = ("user", "agent")
 MIN_PASSWORD = 8
 _SCRYPT = {"n": 2 ** 14, "r": 8, "p": 1, "dklen": 32}
 
@@ -112,7 +116,26 @@ class UserStore:
     def public(self, name: str) -> dict:
         u = self._data["users"][name]
         return {"name": name, "admin": u["admin"], "approved": u["approved"],
-                "created": u["created"]}
+                "created": u["created"], "role": u.get("role", "user")}
+
+    def set_role(self, name: str, role: str, by: str) -> dict:
+        """Make ``name`` an ``agent`` (agent actions, e-stop and reads only) or a ``user``.
+
+        An admin cannot be an agent, and nobody changes their own role.
+        """
+        if role not in ROLES:
+            raise AuthError(400, "bad_role", f"Role must be one of {', '.join(ROLES)}")
+        with self._lock:
+            u = self._data["users"].get(name)
+            if u is None:
+                raise AuthError(404, "no_user", "No such user")
+            if name == by:
+                raise AuthError(400, "role_self", "You can't change your own role")
+            if u["admin"] and role == "agent":
+                raise AuthError(400, "admin_agent", "An admin can't be an agent account")
+            u["role"] = role
+            self._save()
+            return self.public(name)
 
     def users(self) -> List[dict]:
         with self._lock:
@@ -192,3 +215,121 @@ class UserStore:
         with self._lock:
             if self._data["sessions"].pop(_digest(sid), None) is not None:
                 self._save()
+
+    def agent_account(self, name: str, created: float) -> Optional[dict]:
+        """The account ``name`` when it is still the approved ``agent`` account made at
+        ``created`` (a deleted and re-made account of the same name is another one)."""
+        with self._lock:
+            u = self._data["users"].get(name)
+            if (u is None or not u["approved"] or u["admin"] or u.get("role") != "agent"
+                    or u["created"] != created):
+                return None
+            return self.public(name)
+
+
+# ------------------------------------------------------------------ MCP tokens
+
+#: What every MCP token starts with (so a leaked one is easy to find in a file or a log).
+TOKEN_PREFIX = "hiui_mcp_"
+
+
+def tokens_path(users_path: Path) -> Path:
+    """The MCP token file next to an accounts file: ``users.json`` → ``users.tokens.json``."""
+    p = Path(users_path)
+    return p.with_name(p.stem + ".tokens.json")
+
+
+class TokenStore:
+    """MCP bearer tokens of agent accounts, kept in ``path`` (mode 0600).
+
+    The CLI (``hiui token``) issues and revokes; the server only reads, and reads the file
+    again when it changes, so an issue or a revoke counts at once. Only the SHA-256 of a
+    token is stored (it is 32 random bytes, so a plain hash is enough). A token stands for
+    its account while that account is still the approved ``agent`` made at the time the
+    token was issued (:meth:`UserStore.agent_account`).
+    """
+
+    def __init__(self, path: Path):
+        self.path = Path(path)
+        self._lock = threading.Lock()
+        self._seen: Optional[tuple] = None
+        self._tokens: Dict[str, dict] = {}
+
+    def _load(self) -> Dict[str, dict]:
+        try:
+            st = os.stat(self.path)
+        except FileNotFoundError:
+            self._seen, self._tokens = None, {}
+            return self._tokens
+        key = (st.st_mtime_ns, st.st_size, st.st_ino)
+        if key != self._seen:
+            try:
+                self._tokens = json.loads(self.path.read_text()).get("tokens", {})
+            except (OSError, ValueError):
+                self._tokens = {}     # unreadable: no token is valid
+            self._seen = key
+        return self._tokens
+
+    def _save(self, tokens: Dict[str, dict]) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.path.with_suffix(self.path.suffix + ".tmp")
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as f:
+            json.dump({"tokens": tokens}, f, indent=1)
+        os.replace(tmp, self.path)
+
+    def issue(self, users: UserStore, name: str) -> tuple:
+        """A new token for the agent account ``name``: ``(token id, token)``. The token is
+        returned this once and not kept."""
+        with users._lock:
+            u = users._data["users"].get(name)
+        if u is None:
+            raise AuthError(404, "no_user", "No such user")
+        if u["admin"] or u.get("role") != "agent" or not u["approved"]:
+            raise AuthError(400, "not_agent", "Only an approved agent account gets an MCP token")
+        token = TOKEN_PREFIX + secrets.token_urlsafe(32)
+        with self._lock:
+            tokens = dict(self._load())
+            tid = secrets.token_hex(4)
+            while tid in tokens:
+                tid = secrets.token_hex(4)
+            tokens[tid] = {"user": name, "user_created": u["created"],
+                           "hash": _digest(token), "created": time.time()}
+            self._save(tokens)
+            self._seen = None
+        return tid, token
+
+    def revoke(self, tid: str = "", user: str = "") -> List[str]:
+        """Remove the token ``tid``, or every token of ``user``; the ids removed."""
+        with self._lock:
+            tokens = dict(self._load())
+            gone = [k for k, v in tokens.items() if k == tid or (user and v["user"] == user)]
+            for k in gone:
+                del tokens[k]
+            if gone:
+                self._save(tokens)
+                self._seen = None
+            return gone
+
+    def list(self, users: Optional[UserStore] = None) -> List[dict]:
+        """``{id, user, created, valid}`` per token (never the hash)."""
+        with self._lock:
+            tokens = dict(self._load())
+        return [{"id": k, "user": v["user"], "created": v["created"],
+                 "valid": users is None or users.agent_account(v["user"], v["user_created"])
+                 is not None} for k, v in tokens.items()]
+
+    def user_for(self, users: UserStore, token: Optional[str]) -> Optional[dict]:
+        """The agent account a bearer token stands for, or None (no reason given)."""
+        if not token or not token.startswith(TOKEN_PREFIX) or len(token) > 200:
+            return None
+        digest = _digest(token)
+        with self._lock:
+            entries = list(self._load().values())
+        found = None
+        for e in entries:   # compare with every entry: the time does not tell which matched
+            if hmac.compare_digest(e.get("hash", ""), digest):
+                found = e
+        if found is None:
+            return None
+        return users.agent_account(found["user"], found["user_created"])

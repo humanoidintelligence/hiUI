@@ -1,0 +1,162 @@
+{
+  "tool": "hibench describe",
+  "schema": 1,
+  "suites": [
+    {
+      "suite": "libero",
+      "options": {},
+      "simulator": "robosuite",
+      "robot": {
+        "name": "libero-panda",
+        "kind": "arm",
+        "dofs": 7,
+        "joints": [
+          "joint1",
+          "joint2",
+          "joint3",
+          "joint4",
+          "joint5",
+          "joint6",
+          "joint7"
+        ],
+        "floating_base": false,
+        "end_effectors": [
+          {
+            "name": "eef",
+            "gripper": true
+          }
+        ],
+        "cameras": [
+          {
+            "name": "agentview",
+            "width": 256,
+            "height": 256
+          },
+          {
+            "name": "wrist",
+            "width": 256,
+            "height": 256
+          }
+        ],
+        "control_hz": 20,
+        "action_modes": [
+          "cartesian_delta",
+          "cartesian"
+        ]
+      },
+      "provides_robot": true,
+      "variants": {
+        "option": "suite",
+        "values": [
+          "libero_spatial",
+          "libero_object",
+          "libero_goal",
+          "libero_10",
+          "libero_90"
+        ],
+        "default": "libero_spatial",
+        "current": "libero_spatial",
+        "changes_tasks": true
+      },
+      "tasks": [
+        {
+          "id": 0,
+          "name": "pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_on_the_plate",
+          "instruction": "pick up the black bowl between the plate and the ramekin and place it on the plate",
+          "trials": 50,
+          "max_steps": 220,
+          "max_wall_s": null
+        },
+        {
+          "id": 1,
+          "name": "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_plate",
+          "instruction": "pick up the black bowl next to the ramekin and place it on the plate",
+          "trials": 50,
+          "max_steps": 220,
+          "max_wall_s": null
+        },
+        {
+          "id": 2,
+          "name": "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_plate",
+          "instruction": "pick up the black bowl from table center and place it on the plate",
+          "trials": 50,
+          "max_steps": 220,
+          "max_wall_s": null
+        },
+        {
+          "id": 3,
+          "name": "pick_up_the_black_bowl_on_the_cookie_box_and_place_it_on_the_plate",
+          "instruction": "pick up the black bowl on the cookie box and place it on the plate",
+          "trials": 50,
+          "max_steps": 220,
+          "max_wall_s": null
+        },
+        {
+          "id": 4,
+          "name": "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate",
+          "instruction": "pick up the black bowl in the top drawer of the wooden cabinet and place it on the plate",
+          "trials": 50,
+          "max_steps": 220,
+          "max_wall_s": null
+        },
+        {
+          "id": 5,
+          "name": "pick_up_the_black_bowl_on_the_ramekin_and_place_it_on_the_plate",
+          "instruction": "pick up the black bowl on the ramekin and place it on the plate",
+          "trials": 50,
+          "max_steps": 220,
+          "max_wall_s": null
+        },
+        {
+          "id": 6,
+          "name": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_plate",
+          "instruction": "pick up the black bowl next to the cookie box and place it on the plate",
+          "trials": 50,
+          "max_steps": 220,
+          "max_wall_s": null
+        },
+        {
+          "id": 7,
+          "name": "pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_plate",
+          "instruction": "pick up the black bowl on the stove and place it on the plate",
+          "trials": 50,
+          "max_steps": 220,
+          "max_wall_s": null
+        },
+        {
+          "id": 8,
+          "name": "pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_plate",
+          "instruction": "pick up the black bowl next to the plate and place it on the plate",
+          "trials": 50,
+          "max_steps": 220,
+          "max_wall_s": null
+        },
+        {
+          "id": 9,
+          "name": "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_plate",
+          "instruction": "pick up the black bowl on the wooden cabinet and place it on the plate",
+          "trials": 50,
+          "max_steps": 220,
+          "max_wall_s": null
+        }
+      ],
+      "trials": 50,
+      "one_episode": [
+        "--tasks",
+        "{task}",
+        "--trials",
+        "1",
+        "--first-trial",
+        "{trial}"
+      ],
+      "ready": {
+        "ok": true,
+        "reason": "",
+        "env": "hibench-libero",
+        "prefix": "/opt/conda/envs/hibench-libero",
+        "python": "/opt/conda/envs/hibench-libero/bin/python",
+        "missing": []
+      }
+    }
+  ]
+}

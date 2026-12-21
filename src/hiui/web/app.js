@@ -1,5 +1,7 @@
 // hiUI front end: plain ES module, no build step.
 
+const { createForceView } = window.HiForce;  // web/force.js
+
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 // Degrees with one decimal and a sign slot: U+2212 for minus, a figure space (U+2007, digit
@@ -48,6 +50,11 @@ const alertText = (a) => {
   return a.args && hasT(k) ? t(k, a.args) : a.text;
 };
 const kindLabel = (k) => (hasT("kind." + k) ? t("kind." + k) : k);
+const KIND_GLYPH = { humanoid: "🤖", arm: "🦾", dog: "🐕" };
+// By robot id (hiRobot's embodiment name), else by group: the microduck is a toy, a teddy bear
+// (2026-12-21 user).
+const ROBOT_GLYPH = { "pollen-microduck": "🧸" };
+const configGlyph = (c, g) => ROBOT_GLYPH[c.robot] || KIND_GLYPH[g] || "⚙️";
 const SEP = () => t("common.sep");
 // The picker's name for the session's config: a plugin config (hiWBC's g1_sonic) is built
 // from its file, and `config` is that path; `config_name` is what the user picked.
@@ -81,8 +88,22 @@ function toast(msg, err = false) {
   setTimeout(() => el.remove(), err ? 6000 : 2500);
 }
 
+// A person's control while the agent holds the robot: take it over first (the agent's action
+// ends taken_over), so the person's command never goes in under the agent's lease.
+const PERSON_PATHS = ["/api/hold", "/api/align", "/api/targets", "/api/velocity",
+  "/api/joint_velocity", "/api/gripper"];
+async function personFirst(path) {
+  const o = S.obs;
+  if (!o || !o.agent_control) return;
+  if (!(PERSON_PATHS.includes(path) || path.startsWith("/api/skills/"))) return;
+  await api("/api/takeover", { method: "POST" });
+  o.agent_control = false;
+  toast(t("agent.toast_taken"));
+}
+
 async function act(path, body, okMsg) {
   try {
+    await personFirst(path);
     const r = await api(path, { method: "POST", body: body || {} });
     if (okMsg) toast(okMsg);
     return r;
@@ -91,15 +112,25 @@ async function act(path, body, okMsg) {
 
 // ------------------------------------------------------------------ navigation
 
-// Pages that work without a robot connected; the rest need a session.
-const NO_ROBOT_PAGES = ["connect", "users", "data"];
+// Pages that work without a robot connected; the rest need a session. The overview also opens
+// with no robot while a hiBench episode is driven from hiUI (hiui.agent.bench): its agent panel.
+const NO_ROBOT_PAGES = ["connect", "users", "data", "bench"];
+// The Agent nav item (#agent) is the overview with its agent panel open; Home closes the panel
+// (a session connected for the agent, a hiBench episode and an agent account keep it).
+const PAGE_ALIAS = { agent: "overview" };
 
 function go(page) {
-  if (!S.session && !NO_ROBOT_PAGES.includes(page)) page = "connect";
+  const asked = page;
+  if (asked === "agent") agPanelSet(true);
+  else if (asked === "overview") agPanelSet(false);
+  page = PAGE_ALIAS[page] || page;
+  if (!S.session && !NO_ROBOT_PAGES.includes(page) && !(page === "overview" && AG.bench)) page = "connect";
   if (page === "users" && !(S.user && S.user.admin)) page = "connect";
   S.page = page;
-  if (location.hash.slice(1) !== page) history.replaceState(null, "", location.pathname + location.search + "#" + page);
-  $$("[data-page]").forEach((a) => a.classList.toggle("active", a.dataset.page === page));
+  // The overview with its panel shows as #agent and lights the Agent item.
+  const shown = page === "overview" && agPanelOn() ? "agent" : page;
+  if (location.hash.slice(1) !== shown) history.replaceState(null, "", location.pathname + location.search + "#" + shown);
+  $$("[data-page]").forEach((a) => a.classList.toggle("active", a.dataset.page === shown));
   $$(".page").forEach((p) => p.classList.toggle("active", p.id === "page-" + page));
   if (page === "cameras") renderCams();
   if (page === "users") loadUsers();
@@ -107,6 +138,8 @@ function go(page) {
   if (page === "info") renderMonitor();
   if (page === "motion") { renderMotion(); if (!motionP) loadMotion(); }
   if (page === "data") loadDatasets();
+  if (page === "bench") startBenchPage(); else stopBenchPage();
+  renderAgent(); agentSchedule();
   // The joints UI lives in the home page's info card; its own page (the route still works with
   // the nav item hidden) takes it back while it shows.
   if (page === "overview" || page === "joints") {
@@ -115,6 +148,7 @@ function go(page) {
     updateJoints();
   }
   sync3d();
+  queueCamViews();  // the views of the page now shown
 }
 $$("[data-page]").forEach((a) => a.addEventListener("click", () => {
   if (!a.classList.contains("disabled")) go(a.dataset.page);
@@ -122,16 +156,22 @@ $$("[data-page]").forEach((a) => a.addEventListener("click", () => {
 // An edited address or a #page link routes too. go() itself writes the hash with replaceState,
 // which fires no hashchange, so this does not loop; S.page skips a hash already shown.
 window.addEventListener("hashchange", () => {
-  const want = location.hash.slice(1);
-  if (S.started && want && want !== S.page && $("#page-" + want)) go(want);
+  const h = location.hash.slice(1), want = PAGE_ALIAS[h] || h;
+  const same = want === S.page && (want !== "overview" || (h === "agent") === agPanelOn());
+  if (S.started && want && !same && $("#page-" + want)) go(h);
 });
 
 // ------------------------------------------------------------------ connect page
 
-let kindFilter = "";
+// "featured": one config per kind of robot (the server's `featured`); "arm" / "humanoid" / "dog":
+// every config in that group (the server's `group`: hiRobot's kind, or "dog" for a quadruped); "": every config. A search looks through all of them.
+// The old Benchmark tab ("benchmark") is a section of its own now: back to Featured.
+let kindFilter = localStorage.getItem("hiui.configs.filter") ?? "featured";
+if (kindFilter === "benchmark") kindFilter = "featured";
 async function loadConfigs() {
   S.configs = await api("/api/configs");
   renderConfigs();
+  renderBenchCards();   // here, not at load time: it needs helpers defined further down
 }
 // Search text: lower case, with space, "_" and "-" alike ("h1 inspire" finds unitree_h1_inspire).
 const searchNorm = (x) => String(x || "").toLowerCase().replace(/[\s_-]+/g, " ").trim();
@@ -139,25 +179,30 @@ const searchNorm = (x) => String(x || "").toLowerCase().replace(/[\s_-]+/g, " ")
 // (as shown, and the raw "humanoid" / "arm").
 function configMatches(c, q) {
   if (!q) return true;
-  const hay = searchNorm([c.name, c.robot, c.kind, kindLabel(c.kind)].join(" "));
+  const g = c.group || c.kind;
+  const hay = searchNorm([c.name, c.robot, g, kindLabel(g)].join(" "));
   return q.split(" ").every((w) => hay.includes(w));
 }
 function renderConfigs() {
   const q = searchNorm($("#config-search").value);
   const box = $("#config-cards");
   box.innerHTML = "";
+  const featured = kindFilter === "featured" && !q;
   for (const c of S.configs) {
+    if (featured && !c.featured) continue;
     if (!configMatches(c, q)) continue;
-    if (kindFilter && c.kind !== kindFilter) continue;
+    const g = c.group || c.kind;
+    if (kindFilter && kindFilter !== "featured" && g !== kindFilter) continue;
     const card = document.createElement("div");
     card.className = "card";
-    const glyph = c.kind === "humanoid" ? "🤖" : c.kind === "arm" ? "🦾" : "⚙️";
+    const glyph = configGlyph(c, g);
     card.innerHTML = `
       <div class="glyph">${glyph}</div>
       <div class="name">${c.name.replaceAll("_", "_<wbr>")}</div>
+      ${c.featured && featured ? `<div class="cat">${t("cat." + c.featured)}</div>` : ""}
       <div class="meta">${c.error ? `<span class="tag bad">${t("connect.cant_load")}</span>` : `
         ${c.missing ? `<span class="tag bad" title="${esc(c.missing)}">${t("connect.no_model")}</span>` : ""}
-        <span class="tag">${kindLabel(c.kind)}</span>
+        <span class="tag">${kindLabel(g)}</span>
         <span class="tag">${t("connect.n_joints", { n: c.dofs })}</span>
         ${c.cameras.length ? `<span class="tag">${t("connect.n_cameras", { n: c.cameras.length })}</span>` : ""}
         ${c.end_effectors.length ? `<span class="tag">${t("connect.n_ees", { n: c.end_effectors.length })}</span>` : ""}
@@ -174,8 +219,10 @@ function renderConfigs() {
 $("#config-search").addEventListener("input", renderConfigs);
 $$("#kind-filter button").forEach((b) => b.addEventListener("click", () => {
   $$("#kind-filter button").forEach((x) => x.classList.toggle("on", x === b));
-  kindFilter = b.dataset.kind; renderConfigs();
+  kindFilter = b.dataset.kind; localStorage.setItem("hiui.configs.filter", kindFilter);
+  renderConfigs();
 }));
+$$("#kind-filter button").forEach((x) => x.classList.toggle("on", x.dataset.kind === kindFilter));
 
 function openConnect(c, page = "overview") {
   const dlg = $("#dlg-connect");
@@ -211,11 +258,276 @@ function openConnect(c, page = "overview") {
     localStorage.setItem("hiui.last." + c.name, JSON.stringify({ mode, nic }));
     const overrides = mode !== "sim" && nic
       ? { body: { driver: { network_interface: nic } } } : {};
-    await connectConfig(c.name, mode, overrides, page);
+    // A featured robot that walks connects with its motion control (default_motion: the
+    // G1 with SONIC, the duck with its policy) in sim; the Motion page turns it off.
+    const name = mode === "sim" && c.default_motion ? c.default_motion : c.name;
+    await connectConfig(name, mode, overrides, page);
   };
   dlg.showModal();
 }
-// Connect to the picker config `name`, then open `page`.
+// ------------------------------------------------------------------ picker: Benchmark tab
+// Page state for browser checks run by hand in headless Chrome: only with ?debug.
+if (new URLSearchParams(location.search).has("debug")) {
+  window.hiuiDebug = {
+    get S() { return S; }, get BENCH() { return BENCH; }, get BP() { return BP; },
+    startBenchEpisode: () => startBenchEpisode(),
+    stubApi: (fn) => { const real = api; api = (p, o) => fn(p, o, real); },
+  };
+}
+// One card per hiBench suite the tab supports (GET /api/bench/catalog: robot, simulator, task
+// count, ready or why not). A ready card opens #dlg-bench: pick a task (its variant, and a trial
+// when hibench can start any); Start runs one episode with the hiui_agent policy
+// (POST /api/bench/catalog/start) and the overview opens with the agent panel on it.
+const BP = { info: null, error: null, loading: null, suite: null, tasks: [], task: null };
+function loadBenchCatalog(refresh = false) {
+  if (BP.loading) return BP.loading;
+  BP.loading = (async () => {
+    try { BP.info = await api("/api/bench/catalog" + (refresh ? "?refresh=true" : "")); BP.error = null; }
+    catch (e) { BP.error = e; BP.info = null; }
+    BP.loading = null;
+    renderBenchCards();
+  })();
+  return BP.loading;
+}
+const bpScene = (s) => t("bp.robot_in", { robot: (s.robot || {}).name || "—", sim: s.simulator || "—" });
+// The benchmark section's Featured filter, in this order (2026-12-21 user); one hiBench does not
+// give is left out. "arm" / "humanoid" / "dog": the suite's robot kind; "": every suite.
+const BENCH_FEATURED = ["libero", "robodojo", "locomanilab"];
+let benchFilter = localStorage.getItem("hiui.bench.filter") ?? "featured";
+function benchSuites(q) {
+  const all = BP.info.suites;
+  if (benchFilter === "featured" && !q) {
+    return BENCH_FEATURED.map((n) => all.find((s) => s.suite === n)).filter(Boolean);
+  }
+  return all.filter((s) => {
+    const r = s.robot || {};
+    if (benchFilter && benchFilter !== "featured" && r.kind !== benchFilter) return false;
+    const hay = searchNorm([s.suite, s.title, r.name, r.kind, kindLabel(r.kind), s.simulator].join(" "));
+    return !q || q.split(" ").every((w) => hay.includes(w));
+  });
+}
+function renderBenchCards() {
+  const box = $("#bp-cards");
+  box.innerHTML = "";
+  const empty = (k) => { box.innerHTML = `<div class="empty">${esc(k)}</div>`; };
+  if (BP.error) return empty(BP.error.status === 404 ? t("bp.no_launcher") : errText(BP.error));
+  if (!BP.info) { empty(t("bp.loading")); loadBenchCatalog(); return; }
+  if (!BP.info.available) return empty(t("bp.no_hibench"));
+  for (const s of benchSuites(searchNorm($("#bench-search").value))) {
+    const r = s.robot || {};
+    const card = document.createElement("div");
+    card.className = "card bp-card" + (s.ready ? "" : " off");
+    card.dataset.suite = s.suite;
+    const glyph = KIND_GLYPH[r.kind] || "⚙️";
+    const n = (k, v) => (v == null ? "" : `<span class="chip">${esc(t(k, { n: v }))}</span>`);
+    card.innerHTML = `
+      <div class="glyph">${glyph}</div>
+      <div class="name">${esc(s.title || s.suite)}</div>
+      <div class="bp-scene">${esc(bpScene(s))}</div>
+      <div class="meta">
+        <span class="chip ${s.ready ? "bp-ready" : "bp-not"}">${esc(t(s.ready ? "bp.ready" : "bp.not_ready"))}</span>
+        ${r.kind ? `<span class="chip">${esc(kindLabel(r.kind))}</span>` : ""}
+        ${n("connect.n_joints", r.dofs)}${n("bp.n_tasks", s.n_tasks)}
+        ${(r.cameras || []).length ? n("connect.n_cameras", r.cameras.length) : ""}
+        ${(r.end_effectors || []).length ? n("connect.n_ees", r.end_effectors.length) : ""}
+      </div>
+      ${s.ready ? "" : `<div class="bp-why">${esc(s.why || "")}</div>`}`;
+    if (s.ready) card.addEventListener("click", () => openBench(s));
+    else card.title = s.why || "";
+    box.append(card);
+  }
+  if (!box.children.length) empty(t("bp.none"));
+}
+$("#bench-search").addEventListener("input", renderBenchCards);
+$$("#bench-filter button").forEach((b) => b.addEventListener("click", () => {
+  $$("#bench-filter button").forEach((x) => x.classList.toggle("on", x === b));
+  benchFilter = b.dataset.kind; localStorage.setItem("hiui.bench.filter", benchFilter);
+  renderBenchCards();
+}));
+$$("#bench-filter button").forEach((x) => x.classList.toggle("on", x.dataset.kind === benchFilter));
+async function openBench(s) {
+  const dlg = $("#dlg-bench"), v = s.variants;
+  BP.suite = s; BP.task = null;
+  $("#bp-title").textContent = s.title || s.suite;
+  $("#bp-sub").textContent = bpScene(s);
+  $("#bp-variant-l").hidden = !v;
+  if (v) {
+    // Each variant with what the agent panel cannot do with its robot (LocoManiLab's SONIC and
+    // HEFT take motion latents only); the dialog starts on v.pick, one the panel can drive.
+    $("#bp-variant-name").textContent = t("bp.variant", { option: v.option });
+    $("#bp-variant").innerHTML = v.values.map((x) => {
+      const note = ((v.info || {})[x] || {}).panel_note;
+      return `<option value="${esc(x)}"${x === (v.pick || v.default) ? " selected" : ""}${note ? ` title="${esc(t(note))}"` : ""}>${esc(x)}${note ? ` — ${esc(t("bp.no_buttons"))}` : ""}</option>`;
+    }).join("");
+  }
+  $("#bp-search").value = "";
+  $("#bp-trial").value = 0;
+  $("#bp-trial").disabled = !s.trial_pick;
+  $("#bp-note").textContent = s.trial_pick ? "" : t("bp.trial0");
+  $("#bp-why").hidden = true;
+  $("#bp-ok").disabled = true;
+  dlg.onclose = () => { if (dlg.returnValue === "ok") startBenchEpisode(); };
+  if (!dlg.open) dlg.showModal();
+  await loadBenchTasks();
+}
+// The variant chosen, its query string ("" for the default) and the agent panel's note on it.
+function bpVariant() {
+  const v = BP.suite.variants;
+  if (!v) return { name: "", q: "", note: BP.suite.panel_note || "" };
+  const name = $("#bp-variant").value;
+  const info = (v.info || {})[name];
+  return { name, q: name !== v.default ? `?variant=${encodeURIComponent(name)}` : "",
+           note: info ? info.panel_note : name === v.default ? BP.suite.panel_note || "" : "" };
+}
+function bpShowState(d) {
+  const ok = !!d.ready;
+  $("#bp-why").hidden = ok;
+  $("#bp-why").textContent = ok ? "" : d.why || t("bp.not_ready");
+  const note = d.panel_note != null ? d.panel_note : bpVariant().note;
+  $("#bp-panel-note").hidden = !note;
+  $("#bp-panel-note").textContent = note ? t(note) : "";
+  BP.ready = ok;
+  bpCheckTrial();
+}
+// A variant that changes the tasks (LIBERO's suite) reloads them; one that only changes the
+// robot (LocoManiLab's wbc, changes_tasks false) keeps the list and the task picked.
+async function onBenchVariant() {
+  if (!BP.suite) return;
+  const v = BP.suite.variants;
+  if (!v || v.changes_tasks !== false) return loadBenchTasks();
+  try { bpShowState(await api(`/api/bench/catalog/${encodeURIComponent(BP.suite.suite)}${bpVariant().q}`)); }
+  catch (e) { toast(errText(e), true); }
+}
+async function loadBenchTasks() {
+  const s = BP.suite, box = $("#bp-tasks");
+  box.innerHTML = `<div class="bp-empty">${esc(t("bp.loading"))}</div>`;
+  BP.tasks = []; BP.task = null; $("#bp-ok").disabled = true;
+  try {
+    const d = await api(`/api/bench/catalog/${encodeURIComponent(s.suite)}${bpVariant().q}`);
+    BP.tasks = d.tasks || [];
+    bpShowState(d);
+  } catch (e) { box.innerHTML = `<div class="bp-empty">${esc(errText(e))}</div>`; return; }
+  renderBenchTasks();
+}
+function renderBenchTasks() {
+  const box = $("#bp-tasks"), q = searchNorm($("#bp-search").value);
+  const rows = BP.tasks.filter((tk) => !q || q.split(" ").every((w) =>
+    searchNorm([tk.id, tk.name, tk.instruction].join(" ")).includes(w)));
+  // hiBench's assets false: greyed out, not pickable (RoboDojo has 1 of its 54 here).
+  box.innerHTML = rows.length ? rows.map((tk) => `<div class="bp-task${tk.id === BP.task ? " on" : ""}${tk.assets === false ? " no-assets" : ""}" role="option" aria-selected="${tk.id === BP.task}" aria-disabled="${tk.assets === false}"${tk.assets === false ? ` title="${esc(t("bp.no_assets"))}"` : ""} data-id="${tk.id}">
+      <span class="id">${tk.id}</span><span class="ins">${esc(tk.instruction || tk.name || "")}</span>
+      <span class="tr">${tk.trials == null ? "" : esc(t("bp.n_trials", { n: tk.trials }))}</span>
+      <span class="nm">${esc(tk.name || "")}</span></div>`).join("")
+    : `<div class="bp-empty">${esc(t(BP.tasks.length ? "bp.no_match" : "bp.no_tasks"))}</div>`;
+}
+$("#bp-tasks").addEventListener("click", (e) => {
+  const row = e.target.closest(".bp-task");
+  if (!row || row.classList.contains("no-assets")) return;
+  BP.task = Number(row.dataset.id);
+  $$("#bp-tasks .bp-task").forEach((x) => {
+    x.classList.toggle("on", x === row);
+    x.setAttribute("aria-selected", String(x === row));
+  });
+  bpCheckTrial();
+});
+// Trials go 0 .. the picked task's own trials - 1 (RoboDojo has tasks of 25 and of 50).
+function bpCheckTrial() {
+  const tk = BP.tasks.find((x) => x.id === BP.task);
+  const n = tk && tk.trials != null ? tk.trials : null;
+  $("#bp-trial").max = n != null ? n - 1 : "";
+  const tr = Number($("#bp-trial").value);
+  const bad = !Number.isInteger(tr) || tr < 0 || (n != null && tr >= n);
+  // A disabled Start button always says why (a ready suite: no task picked, or a bad trial).
+  const missing = BP.tasks.filter((x) => x.assets === false).length;
+  $("#bp-note").textContent = BP.ready && BP.task == null
+    ? t("bp.pick_task") + (missing ? ` · ${t("bp.n_no_assets", { n: missing })}` : "")
+    : !BP.suite.trial_pick ? t("bp.trial0")
+      : bad && n != null ? t("bp.trial_range", { max: n - 1 }) : "";
+  $("#bp-ok").disabled = !BP.ready || BP.task == null || bad;
+}
+$("#bp-trial").addEventListener("input", bpCheckTrial);
+$("#bp-tasks").addEventListener("dblclick", (e) => {
+  if (e.target.closest(".bp-task") && !$("#bp-ok").disabled) $("#dlg-bench").close("ok");
+});
+$("#bp-search").addEventListener("input", renderBenchTasks);
+$("#bp-variant").addEventListener("change", onBenchVariant);
+// Start the episode, then the overview with the agent panel once the episode reaches it.
+// A connected robot is disconnected once the run has started (a real one asks first): the pages
+// show a robot's own sources while it is connected, so the episode would never show
+// (2026-12-21 user).
+async function startBenchEpisode() {
+  const s = BP.suite, body = { suite: s.suite, task: BP.task, trial: Number($("#bp-trial").value) || 0 };
+  const vn = bpVariant().name;
+  if (s.variants && vn !== s.variants.default) body.variant = vn;
+  // Asked of the server, not S.session: the page may not have read it yet, or another tab connected one.
+  let robot = null;
+  try { const cur = await api("/api/session"); robot = cur.connected ? cur : null; }
+  catch (e) { toast(errText(e), true); return; }
+  if (robot && robot.mode !== "sim" && !confirm(t("bp.confirm_disconnect", { robot: robot.name }))) return;
+  try {
+    await api("/api/bench/catalog/start", { method: "POST", body });
+  } catch (e) { toast(errText(e), true); return; }
+  if (robot) {
+    try { await dropSession(); } catch (e) { toast(errText(e), true); }
+  }
+  agPanelSet(true);
+  // The run needs a few seconds (LIBERO about 5 s, some simulators tens of seconds) before its
+  // episode reaches the agent panel:
+  // a dialog says so, with the time gone, the run's last output lines and a way to cancel.
+  const dlg = $("#dlg-bench-wait"), t0 = Date.now(), end = t0 + 180000;
+  const label = t("bp.started", { suite: s.title || s.suite, task: BP.task });
+  // done: stop polling (cancelled, ended, or gone to the run output). "Wait in the background"
+  // only closes the dialog: polling goes on and the Agent page still opens with the episode.
+  let done = false;
+  const closeLabel = (key) => { const b = $("#bw-close"); b.dataset.i18n = key; b.textContent = t(key); };
+  $("#bw-title").textContent = label;
+  $("#bw-log").textContent = ""; $("#bw-err").hidden = true;
+  $("#bw-stop").hidden = false; closeLabel("bw.hide");
+  const fail = (msg, ended) => {
+    $("#bw-err").textContent = msg; $("#bw-err").hidden = false;
+    // A run that has not ended (slow to start) can still be cancelled from here.
+    if (ended) { done = true; $("#bw-stop").hidden = true; closeLabel("bw.close"); }
+    if (!dlg.open) dlg.showModal();
+  };
+  dlg.onclose = async () => {
+    const v = dlg.returnValue;
+    if (v === "stop") {
+      done = true;
+      try { await api("/api/bench/launch/stop", { method: "POST" }); toast(t("bw.stopped")); }
+      catch (e) { toast(errText(e), true); }
+    } else if (v === "bench") { done = true; go("bench"); }
+  };
+  dlg.returnValue = "";
+  if (!dlg.open) dlg.showModal();
+  let timedOut = false, launchOut = false;
+  // The run's output and state, read on the side: on a fresh server GET /api/bench/launch first
+  // asks hibench for its suites (25 s once, measured 2026-12-21), and the episode must not wait.
+  const readLaunch = async () => {
+    if (launchOut) return;
+    launchOut = true;
+    const st = await api("/api/bench/launch").catch(() => null);
+    launchOut = false;
+    if (done || !st) return;
+    noteLaunch(st);
+    const run = st.run, log = st.log || [];
+    $("#bw-log").textContent = log.slice(-4).join("\n");
+    // A run that ended before its episode came up (the simulator failed): say so, with its output.
+    if (run && run.state === "ended") fail(t("bp.run_ended", { log: log.slice(-1)[0] || "" }), true);
+  };
+  const wait = async () => {
+    if (done) return;
+    await pollAgent();
+    if (done) return;   // cancelled or sent to the run output while that request was out
+    if (AG.bench) { done = true; if (dlg.open) dlg.close("ok"); go("agent"); return; }
+    readLaunch();
+    const secs = Math.round((Date.now() - t0) / 1000);
+    $("#bw-state").textContent = t("bw.waiting", { s: secs });
+    if (!timedOut && Date.now() >= end) { timedOut = true; fail(t("bp.no_episode"), false); }
+    setTimeout(wait, timedOut ? 3000 : 1000);
+  };
+  wait();
+}
+
 async function connectConfig(name, mode, overrides, page = "overview") {
   toast(t("toast.connecting", { name }));
   try {
@@ -240,12 +552,29 @@ function confirmReal(title, body) {
 
 // ------------------------------------------------------------------ session chrome
 
+// The robot the top bar and the status bar name: the session's, or a hiBench episode's.
+function topRobot(s) {
+  if (s) return cfgName(s);
+  return AG.bench ? t("top.bench_robot", { robot: (AG.state && AG.state.robot) || "hibench" })
+    : t("top.not_connected");
+}
+function topRobotText() {
+  const s = S.session;
+  $("#robot-name").textContent = topRobot(s);
+  $("#robot-pill").classList.toggle("live", !!s || AG.bench);
+  $("#sb-conn").textContent = "● " + topRobot(s);
+}
+
 function onSession() {
   const s = S.session;
+  // Another robot (or none): the last frames are not its pictures.
+  CAMS.url.forEach((u) => URL.revokeObjectURL(u)); CAMS.url.clear();
+  queueCamViews();
   document.body.classList.toggle("has-session", !!s);
   $$(".sidenav a.needs-session").forEach((a) => a.classList.toggle("disabled", !s));
-  $("#robot-pill").classList.toggle("live", !!s);
-  $("#robot-name").textContent = s ? cfgName(s) : t("top.not_connected");
+  agentNav();
+  $("#robot-pill").classList.toggle("live", !!s || AG.bench);
+  $("#robot-name").textContent = topRobot(s);
   const tag = $("#mode-tag");
   tag.className = "mode-tag" + (s ? " " + s.mode : "");
   // The backend part is its own span so a phone can drop it and keep room for the name.
@@ -269,16 +598,18 @@ function onSession() {
   S.history = []; S.selJoint = null;
   $("#horizon-g").removeAttribute("transform");
   // The status bar's robot name otherwise waits for the next stream frame (none after a disconnect).
-  $("#sb-conn").textContent = "● " + (s ? cfgName(s) : t("top.not_connected"));
+  $("#sb-conn").textContent = "● " + topRobot(s);
   resetModel3d();
   if (s) { renderOverview(); buildJoints(); renderSkills(); }
   S.motion = null; motionNav(); loadMotion();
+  agentNav(); renderAgent();
 }
 
-async function disconnect() {
+async function dropSession() {
   await api("/api/session", { method: "DELETE" });
-  S.session = null; S.obs = null; onSession(); go("connect");
+  S.session = null; S.obs = null; onSession();
 }
+async function disconnect() { await dropSession(); go("connect"); }
 // Robot pill: no robot -> the picker; with a robot -> a menu (switch robot / reset /
 // disconnect), on a phone as well as on a desktop.
 const closeMenu = () => $("#connect-wrap").classList.remove("open");
@@ -299,6 +630,7 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(
 $("#chart-head").addEventListener("click", () => $(".chart-panel").classList.toggle("folded"));
 
 $("#btn-claim").addEventListener("click", async () => {
+  if (S.obs && S.obs.agent_control) { await act("/api/takeover", {}, t("agent.toast_taken")); return; }
   if (S.obs && S.obs.control) { await act("/api/release", {}, t("toast.released")); return; }
   if (!(await confirmReal(t("cf.claim_title"), t("cf.claim_body")))) return;
   await act("/api/claim", {}, t("toast.claimed"));
@@ -317,6 +649,695 @@ const doReset = async () => {
   await act("/api/reset", {}, t("toast.reset"));
 };
 $("#mi-reset").addEventListener("click", () => { closeMenu(); doReset(); });
+// Reconnect the same config with an end effector IK layer (agent: true; sim only). In the
+// agent panel's person card, for a robot with no end effector buttons.
+$("#ag-reconnect-ik").addEventListener("click", async () => {
+  const name = cfgName(S.session);
+  toast(t("toast.connecting", { name }));
+  try {
+    S.session = await api("/api/session", { method: "POST", body: { config: name, mode: "sim", agent: true } });
+    onSession(); go("agent");
+  } catch (e) { toast(errText(e), true); }
+});
+
+// ------------------------------------------------------------------ agent panel (overview)
+// The agent controls live on the overview page, in a panel on its right (#ov-agent) and a
+// status strip under the stage (#ov-agent-info). They show while an agent drives something:
+// this page's robot in an agent sim session (session.agent), or a hiBench episode started
+// from the Bench page (GET /api/agent/state answers source "bench"; no robot session needed).
+// Made for a computer-use model reading screenshots as much as for a person: a fixed place
+// and width, big labelled buttons, every number as text, no motion (body.agent-on).
+// Polls /api/agent/state: every AGENT_POLL_MS while the panel shows on the overview, every
+// AGENT_IDLE_MS otherwise (so a hiBench episode is noticed with no robot connected).
+
+const AGENT_POLL_MS = 500, AGENT_IDLE_MS = 2000;
+// How long the error of an agent click stays in the banner (ms).
+const AGENT_ERR_MS = 8000;
+const AG = { timer: null, state: null, busy: false, live: null, bench: false, err: null,
+  page: 0, sub: 0, pages: [], cam: "" };
+// A number for a screenshot: signed, fixed decimals ("+0.412", "-12").
+const agNum = (v, d) => (v == null || !isFinite(v) ? "—" : (v < 0 ? "-" : "+") + Math.abs(+v).toFixed(d));
+
+// Label of an action: "#3 move".
+const agWhat = (a) => (hasT("agent.kind." + a.kind) ? t("agent.kind." + a.kind) : a.kind);
+const agText = (x) => (x && x.key && hasT(x.key) ? t(x.key, x.args || {}) : "");
+const agArgs = (a) => esc(JSON.stringify(a.args));
+const agUser = () => !!(S.user && S.user.role === "agent");
+// The panel shows on a hiBench episode (going, or ended with no robot), or on any simulated
+// robot when it is opened: the Agent nav item (#agent) opens it, Home (#overview) closes it.
+// A session connected for the agent and an agent account always have it. Kept per tab.
+const agPanelKey = "hiui.agentPanel";
+const agPanelOpen = () => sessionStorage.getItem(agPanelKey) === "1";
+const agPanelSet = (on) => (on ? sessionStorage.setItem(agPanelKey, "1") : sessionStorage.removeItem(agPanelKey));
+const agentOn = () => {
+  const st = AG.state;
+  if (!st || st.error) return false;
+  if (st.source === "bench") return !!st.bench;
+  const s = S.session;
+  return !!s && s.mode === "sim" && (!!s.agent || agUser() || agPanelOpen());
+};
+// Whether the overview shows as the Agent item (#agent); also before the first state poll.
+const agPanelOn = () => AG.bench || agUser() || agPanelOpen() || !!(S.session && S.session.agent);
+// The Agent nav item works with a simulated robot or a hiBench episode.
+const agentCan = () => AG.bench || (!!S.session && S.session.mode === "sim");
+
+function agentSchedule() {
+  clearTimeout(AG.timer);
+  const fast = S.page === "overview" && agentOn();
+  AG.timer = setTimeout(pollAgent, fast ? AGENT_POLL_MS : AGENT_IDLE_MS);
+}
+async function pollAgent() {
+  // A page with no robot and no hiBench run gets 409 here: nothing drives an agent.
+  try { AG.state = await api("/api/agent/state"); }
+  catch (e) {
+    if (e.status === 401) return;  // logged out: the login page is up; enter() starts this again
+    AG.state = e.status === 409 ? null : { error: errText(e) };
+  }
+  const bench = !!(AG.state && AG.state.source === "bench");
+  if (bench !== AG.bench) { AG.bench = bench; agentNav(); topRobotText(); }
+  // The overview with no robot is only for a hiBench episode; once it is gone, back to the picker.
+  if (S.page === "overview" && !S.session && !AG.bench && !(AG.state && AG.state.error)) go("connect");
+  renderAgent();
+  agentSchedule();
+}
+// The Overview nav item is usable with no robot while a hiBench episode is driven from here.
+// A run started from here is going (last /api/bench/launch read).
+let benchRunGoing = false;
+function noteLaunch(st) {
+  const run = st && st.run;
+  benchRunGoing = !!run && run.state !== "ended";
+}
+function agentNav() {
+  const a = $('.sidenav a[data-page="overview"]');
+  if (a) a.classList.toggle("disabled", !S.session && !AG.bench);
+  // Bench has no side bar item for now (user 2026-12-21: the page is still rough); episodes
+  // start from the connect page's benchmark section. Its route (#bench) and the launch
+  // dialog's "Run output" button still open it.
+  const b = $('.sidenav a[data-page="bench"]');
+  if (b) b.hidden = true;
+  const ag = $('.sidenav a[data-page="agent"]');
+  if (ag) {
+    ag.classList.toggle("disabled", !agentCan());
+    ag.title = agentCan() ? "" : t("nav.agent_off");
+  }
+}
+
+function renderAgent() {
+  const on = agentOn(), st = AG.state;
+  document.body.classList.toggle("agent-on", on && S.page === "overview");
+  $("#page-overview").classList.toggle("agent-on", on);
+  $("#page-overview").classList.toggle("no-robot", !S.session);
+  $("#ov-agent").hidden = !on; $("#ov-agent-info").hidden = !on;
+  if (!S.session && S.page === "overview") agentStage();
+  if (!on) return;
+  if (st.error) { $("#ag-banner").textContent = st.error; $("#ag-banner").className = "ag-banner show bad"; return; }
+  const bench = st.source === "bench" ? st.bench : null;
+  if (bench && S.page === "overview") agentBenchCamera();
+  $("#ag-holder").textContent = st.agent_control ? t("agent.holder_agent")
+    : bench ? t("agent.holder_person_bench") : st.holder ? t("agent.holder_person", { name: st.holder }) : t("agent.holder_none");
+  $("#ag-holder").title = $("#ag-holder").textContent;
+  // Status: label / value rows, text only, the same rows for a robot whatever happens (e-stop
+  // and fault always have a row: "No", "none"). Numbers are signed and fixed-width, in the units
+  // and frames of MCP agent_observe (base: odom, end effector: base frame, metres). Text from
+  // the robot or the benchmark is marked (ext): a dashed box, data rather than instructions.
+  const rows = [];
+  if (bench) {
+    const ep = bench.episode;
+    rows.push([t("agent.bench_run"), bench.going ? bench.run : t("agent.bench_run_ended", { run: bench.run }), true]);
+    if (ep) {
+      rows.push([t("agent.bench_episode"), t("agent.bench_episode_val", { task: ep.task_id, trial: ep.trial, n: bench.episodes })]);
+      rows.push([t("agent.bench_task"), ep.instruction || "", true, true]);
+      const live = AG.live && AG.live.state;
+      // The step budget is the hibench track's: the agent track's (several times a VLA's)
+      // when hibench has tracks, else the standard (VLA) one.
+      if (ep.max_steps != null) rows.push([t(bench.track === "agent" ? "agent.bench_steps_agent" : "agent.bench_steps_standard"), t("agent.bench_steps_val", { n: live && live.step != null ? live.step : "?", max: ep.max_steps })]);
+      rows.push([t("agent.bench_state"), t("agent.bench_st." + ep.state) + (ep.reason ? ` (${ep.reason})` : "")]);
+    }
+  } else rows.push([t("agent.robot"), st.robot, true]);
+  rows.push([t("estop.label"), st.estopped ? t("agent.yes") : t("agent.no")]);
+  rows.push([t("agent.fault"), st.fault || t("agent.none"), !!st.fault]);
+  if (st.battery != null) rows.push([t("agent.battery"), Math.round(st.battery * 100) + "%"]);
+  if (st.max_joint_temperature != null) rows.push([t("agent.temp"), Math.round(st.max_joint_temperature) + " °C"]);
+  if (st.base) rows.push([t("agent.base"), t("agent.base_val", { x: agNum(st.base.x, 2), y: agNum(st.base.y, 2), yaw: agNum(st.base.yaw_deg, 0) }), false, true]);
+  for (const [ee, p] of Object.entries(st.ee || {})) {
+    if (p) rows.push([t("agent.ee", { ee }), t("agent.ee_val", { x: agNum(p[0], 3), y: agNum(p[1], 3), z: agNum(p[2], 3) }), false, true]);
+  }
+  for (const [ee, g] of Object.entries(st.gripper || {})) rows.push([t("agent.grip", { ee }), Number(g).toFixed(2)]);
+  if (st.ik_note) rows.push([t("agent.ik_label"), st.ik_note, true, true]);
+  if (bench && st.bench_note) rows.push([t("agent.bench_note_label"), t(st.bench_note)]);
+  // Short rows two a line; a long one (a position, the task) a line of its own.
+  $("#ag-status").innerHTML = rows.map(([k, v, ext, wide]) =>
+    `<div class="ag-row${wide ? " wide" : ""}"><dt>${esc(k)}</dt><dd${ext ? ' class="ag-ext"' : ""} title="${esc(v)}">${esc(v)}</dd></div>`).join("");
+  // Last action (or the one running).
+  const a = st.running || st.last;
+  $("#ag-last").innerHTML = !a ? `<span class="muted">${t("agent.none_yet")}</span>`
+    : st.running ? `<b>${esc(t("agent.running", { id: a.id, what: agWhat(a), s: a.elapsed }))}</b><div class="ag-args">${agArgs(a)}</div>`
+      : `<b class="ag-st-${esc(a.status)}">#${a.id} ${esc(agWhat(a))}: ${esc(t("agent.st." + a.status))}</b>
+         <div>${esc(agText(a.result))} ${a.clipped ? esc(t("agent.clipped")) : ""}</div>
+         <div class="ag-args">${agArgs(a)}</div>
+         ${a.detail ? `<div class="ag-robot-says">${esc(t("agent.from_robot"))} <span class="ag-ext">${esc(a.detail)}</span></div>` : ""}`;
+  // Banner: why the buttons are off.
+  const banner = $("#ag-banner");
+  const why = bench ? (st.estopped ? t("agent.estopped") : st.blocked ? (st.blocked_text ? agText(st.blocked_text) : t("agent.bench_blocked", { why: st.blocked }))
+    : st.running ? t("agent.waiting", { id: st.running.id }) : "")
+    : !st.allowed ? t("agent.not_allowed", { why: agText(st.why_text) || st.why })
+      : st.estopped ? t("agent.estopped")
+        : !st.agent_control ? t("agent.not_holder")
+          : st.running ? t("agent.waiting", { id: st.running.id }) : "";
+  // Always one box in the same place: why the buttons are off, the error of the last click (a
+  // toast would cover the buttons), or "ready".
+  const err = AG.err && Date.now() - AG.err.at < AGENT_ERR_MS ? AG.err.text : "";
+  banner.textContent = err || why || t("agent.ready");
+  banner.className = "ag-banner show" + (err || (why && !(st.running && st.agent_control)) ? " bad" : why ? "" : " ok");
+  if (!bench && !st.allowed && !a) $("#ag-last").innerHTML = `<b class="ag-st-refused">${esc(t("agent.not_allowed_short"))}</b>`
+    + `<div class="ag-ext">${esc(agText(st.why_text) || st.why)}</div>`;
+  // Buttons: tabs, pages, then the fixed row (agBuild). Built only when the groups, the
+  // language or the room change, so a click is never lost and nothing moves under the pointer.
+  const groups = st.groups || [];
+  agBuild(groups);
+  agJointValues(st);
+  agFirstCamera();
+  agEnable();
+  $("#ag-stop").disabled = !st.running;
+  // A person's buttons; an agent account never sees them.
+  const going = !bench || bench.going;
+  $("#ag-person").hidden = agUser();
+  $("#ag-takeover").disabled = !going || !st.agent_control;
+  $("#ag-handback").disabled = !going || st.agent_control || st.estopped || (!bench && !st.allowed);
+  // Why it is off when agent mode refuses this robot (it falls with no balance controller).
+  $("#ag-handback-why").hidden = !!bench || st.allowed;
+  $("#ag-handback-why").textContent = !bench && !st.allowed ? agText(st.why_text) || st.why : "";
+  $("#ag-end").hidden = !bench;
+  $("#ag-reset").hidden = !!bench || !st.estopped;
+  $("#ag-end").disabled = !(bench && bench.going && bench.episode && bench.episode.state === "open");
+  // No end effector buttons on a robot that reports end effectors: offer to reconnect it with
+  // an IK layer, unless it was connected so already (ik_note then says why it has none).
+  const s = S.session, hasArm = groups.some((g) => g.id.startsWith("arm:"));
+  const ikOffer = !bench && !!s && s.mode === "sim" && !s.agent && !hasArm && (s.end_effectors || []).length > 0;
+  $("#ag-reconnect-ik").hidden = !ikOffer;
+  $("#ag-ik-why").hidden = !ikOffer;
+  if (ikOffer) $("#ag-ik-why").textContent = t("agent.reconnect_ik_why");
+}
+
+// ---- agent layout: tabs and pages of buttons, a fixed row, the first camera on the stage
+// The buttons never scroll: they are cut into pages that fit the room the panel has, and the
+// tabs say what each page holds ("Arm left_hand", "Joints"). A tab is not an action, it only
+// shows its page. An end effector's gripper buttons share the page of its arm moves (move, then
+// grasp, with no tab between). Joints are one row each (name, where it is now, "-" and "+");
+// when they need more than one page, their one tab gets a pager ("Previous", "2/4", "Next").
+// "Other" (Hold) and "Episode" (report success / failure) are a fixed row at the bottom, the
+// same place on every page. Rebuilt only when the groups, the language or the room change, so
+// nothing moves under a pointer between polls.
+const AG_FIXED = ["other", "episode"];
+// The narrowest a tab may be (px) before the tabs take another row; at most AG_TAB_ROWS rows.
+const AG_TAB_W = 128, AG_TAB_ROWS = 3;
+const agTab = (g) => {
+  const ee = g.title && g.title.args ? g.title.args.ee : "";
+  if (g.id.startsWith("arm:")) return t("agent.tab.arm", { ee });
+  if (g.id.startsWith("gripper:")) return t("agent.tab.gripper", { ee });
+  if (g.fold) return g.title.args.part ? t("agent.tab.joints_of", { part: g.title.args.part }) : t("agent.tab.joints");
+  return agText(g.title);
+};
+// short: the text on a joint button ("+5°"); the row names the joint, the full label
+// ("elbow +5°") is its accessible name and tooltip.
+const agBtn = (gi, bi, b, short) => {
+  const full = esc(agText(b.label));
+  return short == null ? `<button class="ag-btn" data-g="${gi}" data-b="${bi}">${full}</button>`
+    : `<button class="ag-btn" data-g="${gi}" data-b="${bi}" aria-label="${full}" title="${full}">${esc(short)}</button>`;
+};
+const agStep = (b) => (b.args.d < 0 ? "−" : "+") + (b.label.args.cm != null ? `${b.label.args.cm} cm` : `${b.label.args.deg}°`);
+const agSection = (title, body, cls = "") => `<section class="ag-block${cls ? " " + cls : ""}"><h2>${esc(title)}</h2>${body}</section>`;
+// The end effector of an "arm:<ee>" or "gripper:<ee>" group, else "".
+const agEe = (g) => (/^(arm|gripper):/.test(g.id) ? g.id.slice(g.id.indexOf(":") + 1) : "");
+// ---- the gamepad: an arm's, a gripper's and the base's buttons laid out like a game controller
+// Only the smallest step of each direction is shown (2 cm, 5°, 10 %, 0.25 m, 15°); the larger
+// steps the server also sends stay agent actions (MCP) with no button here. A direction is known
+// by its label key. The turn names say what the tool does (agent.pad.ee_* in i18n.js; signs
+// checked in MuJoCo on the FR3 and both PiPER arms).
+const AG_PAD = {
+  move: [[null, "ee_forward", null, null, "ee_up"], ["ee_left", "dot", "ee_right", null, null],
+    [null, "ee_back", null, null, "ee_down"]],
+  turn: [[null, "ee_pitch_minus", null], ["ee_yaw_plus", "dot", "ee_yaw_minus"], [null, "ee_pitch_plus", null],
+    ["ee_roll_minus", null, "ee_roll_plus"]],
+  walk: [[null, "forward", null], ["left", "dot", "right"], [null, "back", null]],
+  steer: [[null, null], ["turn_left", "turn_right"], [null, null]],
+};
+// A button's step (cm, degrees, %, m), to pick the smallest of each direction.
+const agAmount = (b) => Math.abs(Number(b.label.args.cm ?? b.label.args.deg ?? b.label.args.pct ?? b.label.args.m ?? 0));
+// The smallest-step button of each direction of a group: label key ("ee_forward") -> {bi, b}.
+function agSmallest(g) {
+  const pick = {};
+  g.buttons.forEach((b, bi) => {
+    const key = b.label.key.replace(/^agent\.btn\./, "");
+    if (!pick[key] || agAmount(b) < agAmount(pick[key].b)) pick[key] = { bi, b };
+  });
+  return pick;
+}
+const AG_GAP = `<span class="ag-pad-gap"></span>`;
+// One pad button: a short name on it ("Fwd", "Yaw+"); the full label (with its step) is its
+// accessible name and tooltip. A direction the group lacks is an empty cell.
+function agPadBtn(gi, pick, key, text) {
+  const p = pick[key];
+  if (!p) return AG_GAP;
+  const shown = text != null ? text : t("agent.pad." + key), long = agText(p.b.label);
+  // The tooltip and accessible name: the name on the button and the full label with its axis
+  // and step ("Pitch− · Pitch −5° (y)"), or the full label alone when it already says the same.
+  const full = esc(long.startsWith(shown) || shown === long ? long : `${shown} · ${long}`);
+  return `<button class="ag-btn ag-pad-btn" data-g="${gi}" data-b="${p.bi}" aria-label="${full}" title="${full}">`
+    + `${esc(shown)}</button>`;
+}
+// A grid of cells: rows of keys, "dot" the centre of a cross, null an empty cell.
+const agPadGrid = (gi, pick, rows, cls) => `<div class="${cls}">${rows.map((r) => r.map((k) =>
+  k === "dot" ? `<span class="ag-pad-dot" aria-hidden="true">●</span>` : k ? agPadBtn(gi, pick, k) : AG_GAP).join("")).join("")}</div>`;
+const agPadPart = (title, body) => `<div class="ag-pad-part"><h3>${esc(title)}</h3>${body}</div>`;
+// The step a part's title states: that of the first of its keys the group has.
+const agPadStep = (pick, keys, arg) => { const k = keys.find((x) => pick[x]); return k ? pick[k].b.label.args[arg] : null; };
+const AG_MOVES = ["ee_forward", "ee_back", "ee_left", "ee_right", "ee_up", "ee_down"];
+const AG_TURNS = ["ee_yaw_plus", "ee_yaw_minus", "ee_pitch_plus", "ee_pitch_minus", "ee_roll_plus", "ee_roll_minus"];
+// The line between two parts of a pad (move | turn, walk | steer).
+const AG_SEP = `<span class="ag-pad-sep" aria-hidden="true"></span>`;
+// An arm: "Move" (a cross, up / down beside it, level with forward / back) | "Turn" (a cross,
+// roll under its left and right keys).
+function agArmPad(g, gi) {
+  const pick = agSmallest(g);
+  const cm = agPadStep(pick, AG_MOVES, "cm"), deg = agPadStep(pick, AG_TURNS, "deg");
+  const parts = [agPadPart(t("agent.pad.move", { cm }), agPadGrid(gi, pick, AG_PAD.move, "ag-mpad"))];
+  if (deg != null) parts.push(agPadPart(t("agent.pad.turn", { deg }), agPadGrid(gi, pick, AG_PAD.turn, "ag-dpad")));
+  return agSection(agText(g.title), `<div class="ag-pad">${parts.join(AG_SEP)}</div>`, "ag-arm");
+}
+// The base: "Walk" (a cross; a direction the robot cannot take is an empty cell) | "Turn"
+// (its two keys level with the cross's middle row).
+function agBasePad(g, gi) {
+  const pick = agSmallest(g);
+  const m = agPadStep(pick, ["forward", "back", "left", "right"], "m");
+  const deg = agPadStep(pick, ["turn_left", "turn_right"], "deg");
+  const parts = [];
+  if (m != null) parts.push(agPadPart(t("agent.pad.walk", { m }), agPadGrid(gi, pick, AG_PAD.walk, "ag-dpad")));
+  if (deg != null) parts.push(agPadPart(t("agent.pad.steer", { deg }), agPadGrid(gi, pick, AG_PAD.steer, "ag-steer")));
+  return agSection(agText(g.title), `<div class="ag-pad base">${parts.join(AG_SEP)}</div>`, "ag-base");
+}
+// A gripper: one row, close / its opening (a bar, display only) / open. Under its arm it is
+// "Gripper"; alone it names its end effector. compact (two arms side by side): "Close" and
+// "Open" with no step on them; the tooltip has it.
+function agGripRow(g, gi, named, compact) {
+  const pick = agSmallest(g), ee = agEe(g);
+  const btn = (key) => {
+    const p = pick[key];
+    if (!p) return AG_GAP;
+    return agPadBtn(gi, pick, key, compact ? t(`agent.pad.${key}_short`) : t(`agent.pad.${key}`, { pct: p.b.label.args.pct }));
+  };
+  const name = named ? t("agent.pad.gripper_of", { ee: (g.title && g.title.args && g.title.args.ee) || ee }) : t("agent.pad.gripper");
+  return `<section class="ag-block ag-grip-row${compact ? " compact" : ""}"><span class="ag-grip-name" title="${esc(name)}">${esc(name)}</span>`
+    + btn("grip_close")
+    + `<span class="ag-gbar" data-ee="${esc(ee)}" aria-hidden="true"><i></i></span>`
+    + `<span class="ag-gv num" data-ee="${esc(ee)}">—</span>`
+    + btn("grip_open") + `</section>`;
+}
+// What the pages are cut from: units of one or more sections that stay on one page (an arm and
+// its gripper; any other group alone), and joint groups (rows, cut into pages of their own).
+// pair: with exactly two arms and no base (a two-arm robot), one unit with both pads side by
+// side (compact gripper rows), used instead of the two arm units when it fits (agBuild).
+function agBlocks(groups) {
+  const fixed = [], units = [];
+  const grips = {};
+  groups.forEach((g, gi) => { if (g.id.startsWith("gripper:")) grips[agEe(g)] = { g, gi }; });
+  const arms = groups.filter((g) => g.id.startsWith("arm:")).length;
+  groups.forEach((g, gi) => {
+    if (AG_FIXED.includes(g.id)) { g.buttons.forEach((b, bi) => fixed.push(agBtn(gi, bi, b))); return; }
+    if (g.id.startsWith("arm:")) {
+      const gr = grips[agEe(g)], secs = [agArmPad(g, gi)];
+      const u = { g, secs, tabs: [agTab(g)], ee: agEe(g) };
+      if (gr) {
+        const row = agGripRow(gr.g, gr.gi, false, false);
+        secs.push(row);
+        u.split = [{ g: gr.g, secs: [row], tabs: [agTab(gr.g)] }];
+        u.compact = agGripRow(gr.g, gr.gi, false, true);
+        gr.used = true;
+      }
+      units.push(u);
+      return;
+    }
+    if (g.id.startsWith("gripper:")) {
+      // A gripper with no arm buttons (its end effector has no pose): a row of its own.
+      if (!groups.some((x) => x.id === "arm:" + agEe(g))) {
+        units.push({ g, secs: [agGripRow(g, gi, true, false)], tabs: [agTab(g)] });
+      }
+      return;
+    }
+    if (g.id === "base") { units.push({ g, secs: [agBasePad(g, gi)], tabs: [agTab(g)] }); return; }
+    if (!g.fold) {
+      const cls = g.buttons.length <= 2 ? "ag-btns two" : "ag-btns";
+      const body = `<div class="${cls}">${g.buttons.map((b, bi) => agBtn(gi, bi, b)).join("")}</div>`;
+      units.push({ g, secs: [agSection(agText(g.title), body)], tabs: [agTab(g)] });
+      return;
+    }
+    const rows = [];
+    for (let bi = 0; bi < g.buttons.length; bi += 2) {
+      const plus = g.buttons[bi], minus = g.buttons[bi + 1];
+      const unit = plus.label.key.endsWith("_m") ? "cm" : "deg";
+      rows.push(`<div class="ag-jrow"><span class="ag-jn ag-ext" title="${esc(plus.args.joint)}">${esc(plus.label.args.joint)}</span>`
+        + `<span class="ag-jv num" data-joint="${esc(plus.args.joint)}" data-unit="${unit}">—</span>`
+        + (minus ? agBtn(gi, bi + 1, minus, agStep(minus)) : "") + agBtn(gi, bi, plus, agStep(plus)) + "</div>");
+    }
+    units.push({ g, rows, tabs: [agTab(g)] });
+  });
+  let pair = null;
+  if (arms === 2 && !groups.some((g) => g.id === "base")) {
+    const two = units.filter((u) => u.g.id.startsWith("arm:"));
+    const col = (u) => `<div class="ag-pair-col">${u.secs[0]}${u.compact || ""}</div>`;
+    pair = { g: two[0].g, secs: [`<div class="ag-pair">${two.map(col).join("")}</div>`],
+      tabs: [t("agent.tab.arms")], arms: two };
+  }
+  return { fixed, units, pair };
+}
+// One unit as the page shows it.
+const agUnit = (u) => `<div class="ag-unit">${u.secs.join("")}</div>`;
+// Cut the units into pages no taller than room (px), measured in the pages box itself. A joint
+// group is one page whose rows are cut into sub-pages (`subs`), shown one at a time under a
+// pager. A unit taller than a whole page (an arm and its gripper on a small window) is split.
+function agPack(units, room) {
+  const box = $("#ag-pages"), gap = 10, pages = [];
+  const height = (html) => { box.innerHTML = html; return box.firstElementChild.offsetHeight; };
+  let cur = null, used = 0;
+  const open = () => { cur = { parts: [], tabs: [] }; pages.push(cur); used = 0; };
+  // One part of the robot per page (move base, one arm and its gripper, skills), so a tab
+  // names one thing; only the pieces of one unit split across pages share a tab name.
+  const place = (u, h, more = false) => {
+    if (!cur || cur.subs || !more || (cur.parts.length && used + gap + h > room)) open();
+    cur.parts.push(agUnit(u)); cur.tabs.push(...u.tabs);
+    used += (cur.parts.length > 1 ? gap : 0) + h;
+  };
+  for (const u of units) {
+    if (!u.rows) {
+      const h = height(agUnit(u));
+      if (h <= room || !u.split) { place(u, h); continue; }
+      const first = { g: u.g, secs: u.secs.slice(0, u.secs.length - u.split.length), tabs: u.tabs };
+      place(first, height(agUnit(first)));
+      for (const s of u.split) place(s, height(agUnit(s)), true);
+      continue;
+    }
+    // Joints: a pager row on top when the rows need more than one sub-page.
+    height(agSection(agText(u.g.title), u.rows.slice(0, 1).join("")));
+    const sec = box.firstElementChild;
+    const head = sec.querySelector("h2").offsetHeight + 6;
+    const rowH = sec.querySelector(".ag-jrow").offsetHeight + 6;
+    let per = Math.max(1, Math.floor((room - head) / rowH));
+    if (u.rows.length > per) {
+      box.innerHTML = agPager(1, 2);
+      per = Math.max(1, Math.floor((room - head - box.firstElementChild.offsetHeight - 8) / rowH));
+    }
+    const n = Math.ceil(u.rows.length / per);
+    open();
+    cur.subs = [];
+    for (let c = 0; c < n; c++) cur.subs.push(agSection(agText(u.g.title), u.rows.slice(c * per, (c + 1) * per).join("")));
+    cur.tabs.push(...u.tabs);
+  }
+  box.innerHTML = "";
+  return pages;
+}
+// The pager of a joints page: not an agent action (like a tab), it shows the next rows.
+const agPager = (i, n) => `<div class="ag-pager"><button class="ag-pg" data-step="-1"${i <= 1 ? " disabled" : ""}>${esc(t("agent.pager_prev"))}</button>`
+  + `<span class="ag-pg-at">${esc(t("agent.pager_at", { i, n }))}</span>`
+  + `<button class="ag-pg" data-step="1"${i >= n ? " disabled" : ""}>${esc(t("agent.pager_next"))}</button></div>`;
+// How many rows of tabs n pages need in the tabs box (0: no tabs, one page).
+function agTabRows(n) {
+  if (n <= 1) return 0;
+  // The host's width: the tabs box may be hidden (0 wide) while the pages are cut.
+  const per = Math.max(2, Math.floor($("#ag-groups").clientWidth / AG_TAB_W) || 2);
+  return Math.min(AG_TAB_ROWS, Math.ceil(n / per));
+}
+// Lay the tabs out in `rows` rows (0: hidden), one per page.
+function agTabsShow(pages, rows) {
+  const tabs = $("#ag-tabs");
+  tabs.hidden = !rows;
+  tabs.style.setProperty("--tab-cols", String(Math.max(1, Math.ceil(pages.length / Math.max(1, rows)))));
+  tabs.innerHTML = pages.map((pg, i) => {
+    const label = esc(pg.tabs.join(" · "));
+    return `<button class="ag-tab" data-page="${i}" title="${label}">${label}</button>`;
+  }).join("");
+}
+function agBuild(groups) {
+  const host = $("#ag-groups");
+  // The room the panel has decides the pages: no room yet (the panel is not laid out), no build.
+  const panel = $("#ov-agent");
+  if (!panel || !panel.clientHeight) return;
+  // Two arms and no base: a wide window gives the panel room for two pads (app.css .ag-two).
+  const twoArms = groups.filter((g) => g.id.startsWith("arm:")).length === 2 && !groups.some((g) => g.id === "base");
+  $("#page-overview").classList.toggle("ag-two", twoArms);
+  const key = window.getLang() + JSON.stringify(groups) + panel.clientWidth + "x" + panel.clientHeight;
+  if (host.dataset.key === key) return;
+  const { fixed, units: armUnits, pair } = agBlocks(groups);
+  let units = armUnits, pairH = 0;
+  host.innerHTML = `<div class="ag-tabs" id="ag-tabs"></div><div class="ag-pages" id="ag-pages"></div>`
+    + `<div class="ag-fixed" id="ag-fixed">${fixed.join("")}</div>`;
+  $("#ag-fixed").hidden = !fixed.length;
+  if (!$("#ag-pages").clientHeight && units.length) return;   // laid out next poll
+  host.dataset.key = key;
+  // Two arms side by side when both pads fit the panel's width and height (a wide window);
+  // else one arm a page, as any other robot.
+  if (pair) {
+    const box = $("#ag-pages");
+    box.innerHTML = agUnit(pair);
+    const el = box.firstElementChild, wide = el.querySelector(".ag-pair");
+    // The height is checked again against the room the tabs leave, once they are laid out.
+    pairH = el.offsetHeight;
+    const fits = wide.scrollWidth <= wide.clientWidth + 1 && pairH <= box.clientHeight - 2
+      && !$$(".ag-pad-btn", el).some((b) => b.scrollWidth > b.clientWidth + 1);
+    box.innerHTML = "";
+    if (fits) {
+      const i = units.indexOf(pair.arms[0]);
+      units = units.filter((u) => !pair.arms.includes(u));
+      units.splice(Math.max(0, i), 0, pair);
+    }
+  }
+  // Room for a page: the pages box under the tabs. The tabs take rows for the pages, and the
+  // pages fit the room the tabs leave: reserve the rows, pack, and if the pages need more rows,
+  // reserve those and pack again. Rows only grow (to AG_TAB_ROWS), so this ends.
+  const pack = () => {
+    let pages = [], rows = 0, room = 0;
+    for (let round = 0; round <= AG_TAB_ROWS; round++) {
+      agTabsShow(pages.length > 1 ? pages : Array.from({ length: Math.max(2, rows * 2) }, () => ({ tabs: ["·"] })), rows);
+      room = Math.max(120, $("#ag-pages").clientHeight) - 2;
+      pages = units.length ? agPack(units, room) : [];
+      const need = agTabRows(pages.length);
+      if (need <= rows) break;
+      rows = need;
+    }
+    return { pages, rows, room };
+  };
+  let { pages, rows, room } = pack();
+  // The two arms side by side are one page that is never split: when the tabs leave too little
+  // room for it, go back to one arm a page.
+  if (pair && units.some((u) => u.arms) && pairH > room) { units = armUnits; ({ pages, rows } = pack()); }
+  agTabsShow(pages, rows || agTabRows(pages.length));
+  AG.pages = pages;
+  if (AG.page >= pages.length) AG.page = 0;
+  AG.sub = 0;
+  $$("#ag-tabs .ag-tab").forEach((b) => b.addEventListener("click", () => { AG.page = +b.dataset.page; AG.sub = 0; agShowPage(); }));
+  agShowPage();
+}
+function agShowPage() {
+  const pg = AG.pages[AG.page];
+  if (pg && pg.subs) {
+    AG.sub = Math.min(Math.max(0, AG.sub || 0), pg.subs.length - 1);
+    $("#ag-pages").innerHTML = (pg.subs.length > 1 ? agPager(AG.sub + 1, pg.subs.length) : "") + pg.subs[AG.sub];
+  } else {
+    $("#ag-pages").innerHTML = pg ? pg.parts.join("") : "";
+  }
+  $$("#ag-tabs .ag-tab").forEach((b) => {
+    const on = +b.dataset.page === AG.page;
+    b.classList.toggle("on", on); b.setAttribute("aria-selected", on ? "true" : "false");
+  });
+  agEnable();
+  if (AG.state) agJointValues(AG.state);
+}
+// One listener on the host (pages are swapped in and out): agent buttons, and the joints pager.
+function agClick(ev) {
+  const pg = ev.target.closest(".ag-pg");
+  if (pg) { if (!pg.disabled) { AG.sub = (AG.sub || 0) + +pg.dataset.step; agShowPage(); } return; }
+  const el = ev.target.closest(".ag-btn");
+  if (!el || el.disabled || !AG.state) return;
+  const b = AG.state.groups[+el.dataset.g].buttons[+el.dataset.b];
+  agentAction(b.kind, b.args);
+}
+// Agent buttons are off when the agent may not act; the tabs always work.
+function agEnable() {
+  const st = AG.state;
+  if (!st || st.error) return;
+  const off = !st.allowed || st.estopped || !st.agent_control || !!st.running || AG.busy || !!st.blocked;
+  $$("#ag-groups .ag-btn").forEach((el) => (el.disabled = off));
+}
+function agJointValues(st) {
+  const gv = st.gripper || {};
+  $$("#ag-groups .ag-gbar").forEach((el) => {
+    const v = gv[el.dataset.ee];
+    el.firstElementChild.style.width = v == null ? "0" : `${Math.round(Math.max(0, Math.min(1, +v)) * 100)}%`;
+  });
+  $$("#ag-groups .ag-gv").forEach((el) => {
+    const v = gv[el.dataset.ee];
+    el.textContent = v == null ? "—" : (+v).toFixed(2);
+  });
+  const jv = st.joints || {};
+  $$("#ag-groups .ag-jv").forEach((el) => {
+    const v = jv[el.dataset.joint];
+    el.textContent = v == null ? "—" : agNum(v, 1) + (el.dataset.unit === "cm" ? " cm" : "°");
+  });
+}
+// The stage opens on the first camera, not the 3D view, once per robot: the picture the model
+// reads. A person may switch it from the rail; it is not switched back.
+function agFirstCamera() {
+  const s = S.session;
+  if (!s || !S.ovTiles) return;
+  const key = cfgName(s);
+  if (AG.cam === key) return;
+  AG.cam = key;
+  const first = [...S.ovTiles.keys()].find((k) => k.startsWith("cam:"));
+  if (first && S.ovActive === "3d") { S.ovActive = first; renderStage(); }
+}
+
+// With no robot session (a hiBench episode), the stage shows the run's camera frame or a note.
+function agentStage() {
+  const stage = $("#ov-stage");
+  let tile = AG.benchTile;
+  if (!tile) {
+    tile = AG.benchTile = el("div", "ov-tile ov-bench-tile"); tile.id = "ov-bench-tile";
+    const img = el("img"); img.id = "ag-cam-img"; img.alt = "";
+    tile.append(img, mk("span", t("agent.no_camera"), "ag-cam-none"));
+    tile.lastChild.id = "ag-cam-none"; tile.lastChild.dataset.i18n = "agent.no_camera";
+  }
+  // The stage still shows a robot's tiles (none of the episode's): the episode's take over.
+  if (!$("#ag-cam-cap")) {
+    const cap = el("div", "ov-stage-cap"); cap.append(mk("b", "")); cap.id = "ag-cam-cap";
+    stage.classList.add("cam"); stage.replaceChildren(tile, cap);
+    $("#ov-rail").replaceChildren(); $("#ov-rail").classList.add("empty");
+    S.ovTiles = null;  // a robot connecting later rebuilds its own tiles
+    FV.benchOn = false;
+  }
+}
+// On a hiBench episode the picture is the run's monitor frame (GET /api/bench/live), not MCP.
+async function agentBenchCamera() {
+  try { AG.live = await api("/api/bench/live"); } catch (e) { AG.live = null; }
+  if (S.session) return;  // a robot is connected: the stage shows its own sources
+  agentStage();
+  agentBenchForce(agentBenchCam());
+  sync3d();
+}
+// The episode's whole world in 3D (the monitor's scene, GET /api/model): for people only, an
+// agent account never gets it (it shows where every object is, which no camera gives).
+const benchScene = () => !S.session && AG.bench && !agUser() && !!(AG.live && AG.live.scene);
+const bench3dOn = () => AG.benchCam === "3d" && benchScene();
+// The 3D tile of an episode (#ov-3d, where sync3d puts the viewer): built once, moved between
+// the stage and the rail.
+function bench3dTile() {
+  if (!AG.tile3d) {
+    AG.tile3d = el("div", "ov-tile m3d"); AG.tile3d.id = "ov-3d";
+    AG.tile3d.append(el("div", "m3d-host"));
+  }
+  return AG.tile3d;
+}
+// The run's camera on the stage: the one picked from the rail, else the first; none while the
+// 3D world is there.
+function agentBenchCam() {
+  const cams = (AG.live && AG.live.cameras) || [];
+  const c = bench3dOn() ? null : cams.find((x) => x.name === AG.benchCam) || cams[0];
+  const img = AG.benchTile && $("#ag-cam-img", AG.benchTile);
+  if (img) {
+    benchFrame(img, c);
+    img.hidden = !c; $("#ag-cam-none", AG.benchTile).hidden = !!c;
+  }
+  return c;
+}
+// Point an <img> at a run camera's newest frame (its n changes with each new frame).
+function benchFrame(img, c) {
+  const want = c ? `/api/bench/live/frames/${encodeURIComponent(c.name)}?n=${encodeURIComponent(c.n)}` : "";
+  if (img.dataset.src !== want) { img.dataset.src = want; if (want) img.src = want; else img.removeAttribute("src"); }
+}
+// The episode's rail in a fixed order (2026-12-20 user): the 3D world, each run camera, then
+// the force view (``ft``, when the run has force sensors). A click puts that source on the
+// stage and marks its thumbnail; nothing moves. A camera thumbnail keeps its own picture; the
+// 3D and force ones show an icon while their single view is on the stage.
+function benchThumb(id, pick) {
+  let th = document.getElementById(id);
+  if (!th) {
+    th = el("button", "ov-thumb"); th.type = "button"; th.id = id;
+    th.append(mk("span", "", "ov-thumb-cap"));
+    th.addEventListener("click", () => { if (!th.classList.contains("on")) { pick(); agentBenchForce(agentBenchCam()); sync3d(); } });
+  }
+  return th;
+}
+function benchCamThumbs(c, ft) {
+  const cams = (AG.live && AG.live.cameras) || [];
+  const force = !!ft && !!AG.forceOnStage, on3d = !force && bench3dOn();
+  const out = [];
+  if (benchScene()) {
+    const th = benchThumb("ov-bench-3d-thumb", () => { AG.benchCam = "3d"; AG.forceOnStage = false; });
+    AG.icon3d ||= thumbIcon("3d");
+    thumbShow(th, on3d ? AG.icon3d : bench3dTile(), t("m3d.scene"), on3d);
+    out.push(th);
+  }
+  for (const x of cams) {
+    const th = benchThumb("ov-bench-cam-" + x.name.replace(/[^A-Za-z0-9_-]/g, "_"),
+      () => { AG.benchCam = x.name; AG.forceOnStage = false; });
+    if (!th.querySelector("img")) { const im = el("img"); im.alt = ""; th.prepend(im); }
+    thumbShow(th, th.firstChild, t("agent.camera", { name: x.name }), !force && !on3d && !!c && x.name === c.name);
+    benchFrame(th.firstChild, x);
+    out.push(th);
+  }
+  if (ft) {
+    const th = benchThumb("ov-bench-thumb", () => { AG.forceOnStage = true; });
+    AG.iconForce ||= thumbIcon("force");
+    thumbShow(th, force ? AG.iconForce : ft, t("force.title"), force);
+    out.push(th);
+  }
+  // One source alone that is already on the stage: a rail of its own stand-in says nothing.
+  // One that is not (a scene or force with no camera: the stage says "No camera") stays, so
+  // it can still be opened.
+  return out.length > 1 || (out[0] && !out[0].classList.contains("on")) ? out : [];
+}
+// Fill the rail with ``items`` (thumbnails), keeping the ones already there.
+function benchRail(items) {
+  const rail = $("#ov-rail");
+  const same = items.length === rail.children.length && items.every((x, i) => rail.children[i] === x);
+  if (!same) rail.replaceChildren(...items);
+  rail.classList.toggle("empty", !items.length);
+}
+
+async function agentAction(kind, args) {
+  if (AG.busy) return;
+  AG.busy = true; renderAgent();
+  AG.err = null;
+  try { await api("/api/agent/actions", { method: "POST", body: { kind, args } }); }
+  // In the banner, not a toast: a toast would cover the buttons.
+  catch (e) { AG.err = { text: errText(e), at: Date.now() }; }
+  finally { AG.busy = false; pollAgent(); }
+}
+const agPost = async (path) => {
+  try { await api(path, { method: "POST" }); } catch (e) { toast(errText(e), true); }
+  pollAgent();
+};
+$("#ag-stop").addEventListener("click", () => agPost("/api/agent/stop"));
+$("#ag-groups").addEventListener("click", agClick);
+// The regions a screenshot must always show whole and uncovered (a layout check reads these
+// marks); set here so index.html stays as it is.
+for (const [sel, name] of [["#ov-stage", "camera"], ["#ov-agent-info .ag-status", "status"],
+  [".ag-last", "last"], ["#ag-banner", "banner"], ["#ag-groups", "actions"], ["#ag-person", "person"],
+  ["#ag-stop", "stop"], ["#btn-estop", "estop"]]) { const e = $(sel); if (e) e.dataset.agCore = name; }
+// Reset after an e-stop, for people: in the agent layout the centred e-stop card (which would
+// cover the camera) is hidden, so its Reset button is here too.
+{
+  const b = document.createElement("button");
+  b.className = "btn"; b.id = "ag-reset"; b.dataset.i18n = "ov.reset"; b.textContent = t("ov.reset");
+  b.hidden = true; b.addEventListener("click", doReset);
+  $("#ag-end").after(b);
+  $$("#ag-person > .btn").forEach((e) => (e.dataset.agPersonBtn = ""));
+  // The status title says the dashed boxes are the robot's words (see .ag-ext).
+  const h = $("#ov-agent-info .ag-status h2");
+  const note = () => { h.dataset.note = t("agent.ext_note"); };
+  note(); window.addEventListener("hiui:lang", note);
+}
+$("#ag-takeover").addEventListener("click", () => agPost("/api/takeover"));
+$("#ag-handback").addEventListener("click", () => agPost("/api/agent/start"));
+$("#ag-end").addEventListener("click", () => agPost("/api/agent/episode/end"));
 $("#btn-veil-reset").addEventListener("click", doReset);
 $("#btn-hold").addEventListener("click", () => act("/api/hold", {}, t("toast.hold")));
 
@@ -353,8 +1374,12 @@ const mk = (tag, text, cls) => { const e = el(tag, cls); e.textContent = text; r
 function tileKeys() {
   const s = S.session;
   S.ovDepth = s ? depthCams(s) : new Set();
-  return ["3d", ...(s ? s.cameras : []).flatMap((c) =>
+  const keys = ["3d", ...(s ? s.cameras : []).flatMap((c) =>
     S.ovDepth.has(c) ? [`cam:${c}`, `depth:${c}`] : [`cam:${c}`])];
+  // Force / tactile sensors: one more source, drawn from the stream (web/force.js); not for a
+  // featured config, which shows no force view for now (like its depth, see featuredSession).
+  if (s && forceSensors(s).length) keys.push("force");
+  return keys;
 }
 function buildOvTiles() {
   const keys = tileKeys();
@@ -375,8 +1400,29 @@ function buildOvTiles() {
       tiles.set(`depth:${c}`, { key: `depth:${c}`, cam: c, name: t("ov.depth_of", { c }), el: dt });
     }
   }
+  if (keys.includes("force")) {
+    const fv = forceView();
+    fv.setSensors(S.session.name, forceSensors(S.session));
+    const ft = el("div", "ov-tile ov-force"); ft.append(fv.el);
+    tiles.set("force", { key: "force", name: t("force.title"), el: ft, force: true });
+  }
   S.ovTiles = tiles;
   if (!tiles.has(S.ovActive)) S.ovActive = "3d";
+}
+// The 3D view's caption after its name: how to drive it, and its reset-view button.
+function m3dCapParts() {
+  const rb = el("button", "ov-cap-reset"); rb.type = "button";
+  rb.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.6" fill="currentColor" stroke="none"/></svg>`;
+  rb.append(mk("span", t("m3d.reset")));
+  rb.addEventListener("click", () => { if (M3.viewer) M3.viewer.reset(); });
+  return [mk("span", t("m3d.hint"), "muted"), rb];
+}
+// An episode's stage caption: the source's name (and, for the 3D world, its controls).
+function benchCap(cap, name, on3d) {
+  const key = name + "|" + on3d;
+  if (cap.dataset.key === key) return;
+  cap.dataset.key = key; cap.replaceChildren(mk("b", name));
+  if (on3d) cap.append(...m3dCapParts());
 }
 // Active tile -> stage; the others -> rail as clickable thumbnails (in tile order). Nodes are
 // moved, not recreated. The 3D tile shows the live viewer wherever it sits; sync3d finds it.
@@ -388,40 +1434,182 @@ function renderStage() {
   // view's reset-view button (on the home page it lives here, not over the scene's corner).
   const cap = el("div", "ov-stage-cap");
   cap.append(mk("b", active.name));
-  if (active.key === "3d") {
-    const rb = el("button", "ov-cap-reset"); rb.type = "button";
-    rb.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.6" fill="currentColor" stroke="none"/></svg>`;
-    rb.append(mk("span", t("m3d.reset")));
-    rb.addEventListener("click", () => { if (M3.viewer) M3.viewer.reset(); });
-    cap.append(mk("span", t("m3d.hint"), "muted"), rb);
-  }
+  if (active.key === "3d") cap.append(...m3dCapParts());
   // A depth view on the stage: its colour scale and nearest / farthest reading in the caption.
   if (active.cam) cap.insertAdjacentHTML("beforeend", depthBar(active.cam));
+  // The force view on the stage: what it shows is the person's choice (the settings button).
+  if (active.force) cap.append(forceOptsButton());
   // Mark a camera on the stage: a framed image, clear of the floating panels. The 3D scene is
   // the default full-bleed layer.
-  stage.classList.toggle("cam", active.key !== "3d");
+  stage.classList.toggle("cam", active.key !== "3d" && !active.force);
+  stage.classList.toggle("force", !!active.force);
   stage.replaceChildren(active.el, cap);
+  // Every source keeps its own thumbnail in tile order (2026-12-20 user: no reordering on a
+  // click). The one on the stage is marked and holds a stand-in: a second view of the same
+  // camera, or an icon for the 3D and force views (one canvas each, now on the stage).
   const thumbs = [];
   for (const [key, tile] of S.ovTiles) {
-    if (key === active.key) continue;
-    const th = el("button", "ov-thumb"); th.type = "button";
-    th.title = tile.name; th.setAttribute("aria-label", tile.name);
-    th.append(tile.el, mk("span", tile.name, "ov-thumb-cap"));
-    th.addEventListener("click", () => { S.ovActive = key; renderStage(); });
-    thumbs.push(th);
+    const on = key === active.key;
+    if (!tile.th) {
+      tile.th = el("button", "ov-thumb"); tile.th.type = "button";
+      tile.th.append(mk("span", "", "ov-thumb-cap"));
+      tile.th.addEventListener("click", () => { if (S.ovActive !== key) { S.ovActive = key; renderStage(); } });
+    }
+    thumbShow(tile.th, on ? stageStandIn(tile) : tile.el, tile.name, on);
+    thumbs.push(tile.th);
   }
-  rail.replaceChildren(...thumbs);
-  rail.classList.toggle("empty", thumbs.length === 0);
+  // Only one source: it is on the stage, a rail of its own stand-in says nothing.
+  const items = thumbs.length > 1 ? thumbs : [];
+  const same = items.length === rail.children.length && items.every((x, i) => rail.children[i] === x);
+  if (!same) rail.replaceChildren(...items);
+  rail.classList.toggle("empty", items.length === 0);
   sync3d();
   startDepthPoll();
+}
+// A rail thumbnail ``th`` (its caption span last) showing ``content``, named, marked when
+// its source is the one on the stage.
+function thumbShow(th, content, name, on) {
+  if (th.firstChild !== content) th.replaceChildren(content, th.lastChild);
+  th.title = name; th.setAttribute("aria-label", name); th.lastChild.textContent = name;
+  th.classList.toggle("on", on); th.setAttribute("aria-pressed", String(on));
+}
+const THUMB_ICON = {
+  "3d": `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg>`,
+  force: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2-6 4 12 2-6h6"/></svg>`,
+};
+// What a thumbnail shows while its source is on the stage: an icon for the 3D and force views
+// (they have one canvas each), else a second view of the same camera stream.
+function thumbIcon(kind) {
+  const t0 = el("div", "ov-tile ov-thumb-icon"); t0.innerHTML = THUMB_ICON[kind]; return t0;
+}
+function stageStandIn(tile) {
+  if (tile.key === "3d" || tile.force) return (tile.stand ||= thumbIcon(tile.force ? "force" : "3d"));
+  const depth = tile.key.startsWith("depth:"), c = depth ? tile.cam : tile.key.slice(4);
+  if (!tile.stand) { tile.stand = el("div", "ov-tile"); tile.stand.append(camView(c, depth)); }
+  // Back in the rail after a while away: the stream forgot the view (CAMS.all drops a view that
+  // left the page); ask for it again and show the newest frame meanwhile.
+  const v = tile.stand.firstChild, u = CAMS.url.get(v.dataset.view);
+  CAMS.all.add(v); queueCamViews();
+  if (u) { $("img", v).src = u; v.classList.remove("nofeed"); }
+  return tile.stand;
 }
 // Language switch: refresh the captions without rebuilding tiles (keeps streams and the canvas).
 function relabelOvTiles() {
   if (!S.ovTiles) return;
   const d3 = S.ovTiles.get("3d"); if (d3) d3.name = t("m3d.title");
   for (const tile of S.ovTiles.values()) if (tile.cam) tile.name = t("ov.depth_of", { c: tile.cam });
+  const ft = S.ovTiles.get("force"); if (ft) ft.name = t("force.title");
   renderStage();
 }
+
+// ------------------------------------------------------------------ force and tactile
+
+// One force view for the page (web/force.js), moved between the stage, the rail and the hiBench
+// episode's stage like a camera tile. Its data: the robot's stream, or a hiBench run's monitor.
+const FV = { view: null, menuOpen: false, benchOn: false };
+const FORCE_KIND = { wrench: "force.kind_wrench", tactile: "force.kind_tactile" };
+const FORCE_WRENCH = { arrows: "force.w_arrows", plot: "force.w_plot", numbers: "force.w_numbers" };
+const FORCE_TACTILE = { grid: "force.t_grid", summary: "force.t_summary" };
+function forceView() {
+  if (!FV.view) FV.view = createForceView(t);
+  return FV.view;
+}
+// The caption's settings button and its popover: which sensors show, wrench as arrows, curves or
+// numbers (and whether torque shows), tactile as the whole array or a summary. Saved per robot
+// in localStorage (hiui.force.<robot>), so each robot keeps its own choice.
+function forceOptsButton() {
+  const wrap = el("span", "force-opts");
+  const b = el("button", "ov-cap-reset"); b.type = "button"; b.id = "force-opts-btn";
+  b.append(mk("span", t("force.options")));
+  b.setAttribute("aria-expanded", String(FV.menuOpen));
+  b.addEventListener("click", (e) => { e.stopPropagation(); FV.menuOpen = !FV.menuOpen; renderForceMenu(wrap); });
+  wrap.append(b);
+  renderForceMenu(wrap);
+  return wrap;
+}
+function renderForceMenu(wrap) {
+  const old = $(".force-menu", wrap); if (old) old.remove();
+  $("#force-opts-btn", wrap).setAttribute("aria-expanded", String(FV.menuOpen));
+  if (!FV.menuOpen) return;
+  const v = FV.view, o = { ...v.settings() }, sensors = v.sensors();
+  const m = el("div", "force-menu panel"); m.id = "force-menu";
+  m.addEventListener("click", (e) => e.stopPropagation());
+  const set = (patch) => { v.setSettings({ ...o, ...patch }); Object.assign(o, patch); };
+  const sec = (title) => { m.append(mk("h4", title)); };
+  const radio = (name, val, label, cur, on) => {
+    const l = el("label", "force-opt"); const i = el("input"); i.type = "radio"; i.name = name;
+    i.value = val; i.checked = cur === val; i.addEventListener("change", () => on(val));
+    l.append(i, mk("span", label)); m.append(l);
+  };
+  sec(t("force.sensors"));
+  for (const s of sensors) {
+    const l = el("label", "force-opt"); const i = el("input"); i.type = "checkbox";
+    i.checked = !o.hidden.includes(s.name); i.dataset.sensor = s.name;
+    i.addEventListener("change", () => set({ hidden: i.checked ? o.hidden.filter((x) => x !== s.name) : [...o.hidden, s.name] }));
+    l.append(i, mk("span", `${s.name} · ${t(FORCE_KIND[s.kind])}`)); m.append(l);
+  }
+  if (sensors.some((s) => s.kind === "wrench")) {
+    sec(t("force.wrench_as"));
+    for (const [k, key] of Object.entries(FORCE_WRENCH)) radio("fw", k, t(key), o.wrench, (x) => set({ wrench: x }));
+    const l = el("label", "force-opt"); const i = el("input"); i.type = "checkbox"; i.checked = o.torque;
+    i.addEventListener("change", () => set({ torque: i.checked }));
+    l.append(i, mk("span", t("force.show_torque"))); m.append(l);
+  }
+  if (sensors.some((s) => s.kind === "tactile")) {
+    sec(t("force.tactile_as"));
+    for (const [k, key] of Object.entries(FORCE_TACTILE)) radio("ft", k, t(key), o.tactile, (x) => set({ tactile: x }));
+    // A hiBench run sends whole arrays only from a monitor opened with tactile_full=True.
+    if (!S.session && AG.live && AG.live.hello && AG.live.hello.tactile_full === false) m.append(mk("p", t("force.no_full_bench"), "muted"));
+  }
+  wrap.append(m);
+}
+// The run's force sensors (hello.force_sensors) and readings (state.wrench, tactile,
+// tactile_full): the force view as one more source, last in the rail; its thumbnail puts it on the stage.
+function agentBenchForce(c) {
+  const live = AG.live || {}, sensors = (live.hello && live.hello.force_sensors) || [];
+  const on3d = bench3dOn();
+  const camName = on3d ? t("m3d.scene") : c ? t("agent.camera", { name: c.name }) : t("agent.no_camera");
+  const stage = $("#ov-stage");
+  // The stage's picture: the 3D world when picked, else the run's camera. AG.benchTile, not a
+  // lookup by id: while the 3D world is on the stage the camera tile is out of the document, and
+  // replaceChildren(null) put the text "null" there (2026-12-21 user: blank stage after 3D).
+  const tile = on3d ? bench3dTile() : AG.benchTile;
+  if (!sensors.length) {
+    if (FV.benchOn) { FV.benchOn = false; AG.forceOnStage = false; }
+    const cap = $("#ag-cam-cap");
+    if (stage.firstChild !== tile) stage.replaceChildren(tile, cap);
+    stage.classList.toggle("cam", !on3d);
+    benchCap(cap, camName, on3d);
+    benchRail(benchCamThumbs(c));
+    return;
+  }
+  const v = forceView();
+  v.setSensors("bench:" + ((live.hello && live.hello.robot) || ""), sensors);
+  v.update(live.state || {});
+  let ft = $("#ov-bench-force");
+  if (!ft) { ft = el("div", "ov-tile ov-force"); ft.id = "ov-bench-force"; }
+  if (!ft.contains(v.el)) ft.replaceChildren(v.el);
+  FV.benchOn = true;
+  const onStage = !!AG.forceOnStage, big = onStage ? ft : tile;
+  const cap = $("#ag-cam-cap") || el("div", "ov-stage-cap");
+  cap.id = "ag-cam-cap";
+  const name = onStage ? t("force.title") : camName;
+  const key = name + "|" + onStage + "|" + FV.menuOpen;
+  if (cap.dataset.key !== key) {
+    cap.dataset.key = key; cap.replaceChildren(mk("b", name));
+    if (onStage) cap.append(forceOptsButton());
+    else if (on3d) cap.append(...m3dCapParts());
+  }
+  stage.classList.toggle("cam", !onStage && !on3d); stage.classList.toggle("force", onStage);
+  if (stage.firstChild !== big) stage.replaceChildren(big, cap);
+  benchRail(benchCamThumbs(c, ft));
+  v.redraw();
+}
+document.addEventListener("click", () => {
+  if (!FV.menuOpen) return;
+  FV.menuOpen = false;
+  const w = $(".force-opts"); if (w) renderForceMenu(w);
+});
 
 // Joint groups in body order, head to feet (the Joints UI's cards follow it).
 const GROUP_ORDER = ["head", "left arm", "right arm", "arm", "left hand", "right hand", "hand",
@@ -594,6 +1782,7 @@ const signed = (v, d) => {
 // name, slider, measured position, target, velocity. Groups without a side span the row, so
 // left and right limbs sit side by side in a two-column grid.
 function buildJoints() {
+  $("#grip-rows").dataset.names = "-";   // rebuilt with the next reading (a new robot)
   const s = S.session; const box = $("#joint-groups"); box.innerHTML = "";
   const groups = [...groupsOf(s)].sort((a, b) => groupRank(a[0]) - groupRank(b[0]));
   for (const [g, idx] of groups) {
@@ -635,6 +1824,51 @@ function buildJoints() {
     selectJoint(firstArm >= 0 ? firstArm : 0);
   }
 }
+
+// Grippers and hands: one opening slider per end effector with a reading (obs.gripper), sent
+// to /api/gripper (Session.set_gripper). Made when the first reading comes; a G1 with Dex3
+// hands gets one per hand, all its fingers together.
+const gripPending = {}; let gripT = null;
+function buildGrips() {
+  const o = S.obs, box = $("#grip-rows");
+  const names = Object.keys((o && o.gripper) || {}).sort();
+  if (box.dataset.names === names.join(",")) return;
+  box.dataset.names = names.join(","); box.innerHTML = "";
+  $("#grip-box").hidden = !names.length || !S.session || S.session.mode === "view";
+  for (const ee of names) {
+    const row = document.createElement("div"); row.className = "grow"; row.dataset.ee = ee;
+    row.innerHTML = `<span class="jn" title="${esc(ee)}">${esc(ee)}</span>
+      <span class="muted gl" data-i18n="jt.grip_closed">${t("jt.grip_closed")}</span>
+      <input type="range" min="0" max="1" step="0.01" value="1" data-control aria-label="${esc(ee)}">
+      <span class="muted gl" data-i18n="jt.grip_open">${t("jt.grip_open")}</span>
+      <span class="num pos">—</span>`;
+    const rng = $("input", row);
+    rng.addEventListener("pointerdown", () => (row.dataset.drag = "1"));
+    for (const ev of ["pointerup", "pointercancel"]) rng.addEventListener(ev, () => delete row.dataset.drag);
+    rng.addEventListener("input", () => sendGrip(ee, +rng.value));
+    box.append(row);
+  }
+  updateChrome();   // the new sliders follow the lease (data-control)
+}
+function sendGrip(ee, v) {
+  gripPending[ee] = v;
+  if (gripT) return;
+  gripT = setTimeout(async () => {
+    const openings = { ...gripPending }; for (const k in gripPending) delete gripPending[k]; gripT = null;
+    try { await personFirst("/api/gripper"); await api("/api/gripper", { method: "POST", body: { openings } }); }
+    catch (e) { toast(errText(e), true); }
+  }, 60);
+}
+function updateGrips() {
+  buildGrips();
+  const g = (S.obs && S.obs.gripper) || {};
+  for (const row of $$("#grip-rows .grow")) {
+    const v = g[row.dataset.ee], rng = $("input", row);
+    $(".pos", row).textContent = v == null ? "—" : (+v).toFixed(2);
+    if (!row.dataset.drag && v != null) rng.value = v;
+  }
+}
+
 // Row names are localized words: refresh them when the language changes.
 window.addEventListener("hiui:lang", () => {
   $$(".jgroup").forEach((det) => $$(".jrow", det).forEach((r) => {
@@ -672,7 +1906,7 @@ function wheelRow(j, i, g, lim) {
 }
 async function wheelSend() {
   if (!Object.keys(wheelHeld).length) return;
-  try { await api("/api/joint_velocity", { method: "POST", body: { velocities: { ...wheelHeld } } }); }
+  try { await personFirst("/api/joint_velocity"); await api("/api/joint_velocity", { method: "POST", body: { velocities: { ...wheelHeld } } }); }
   catch (e) {
     for (const k in wheelHeld) delete wheelHeld[k];
     clearInterval(wheelTimer); wheelTimer = null; toast(errText(e), true);
@@ -686,7 +1920,7 @@ function sendTarget(name, v) {
   if (flushT) return;
   flushT = setTimeout(async () => {
     const targets = { ...pending }; for (const k in pending) delete pending[k]; flushT = null;
-    try { await api("/api/targets", { method: "POST", body: { targets } }); }
+    try { await personFirst("/api/targets"); await api("/api/targets", { method: "POST", body: { targets } }); }
     catch (e) { toast(errText(e), true); }
   }, 40);
 }
@@ -736,7 +1970,7 @@ function walkVector() {
     return 0; });
 }
 async function walkSend() {
-  try { await api("/api/velocity", { method: "POST", body: { velocity: walkVector() } }); }
+  try { await personFirst("/api/velocity"); await api("/api/velocity", { method: "POST", body: { velocity: walkVector() } }); }
   catch (e) { walkHeld.clear(); walkStop(); toast(errText(e), true); }
 }
 function walkStart(k) {
@@ -858,12 +2092,15 @@ function chartColors() {
 
 // ------------------------------------------------------------------ cameras
 
-// A camera's MJPEG view, used by the home tiles and the Cameras page. Until the <img> shows a
-// frame it carries .nofeed and a "no frames yet" note with the reason: the simple sim renders no
-// cameras; otherwise it waits for the first frame. The server answers 204 for a camera that has
-// never given an image (an <img> error), so the view asks again with a backoff while it is in
-// the page. session.cameras_with_frames picks the note when the server reports it.
-// depth: the camera's depth image in false colour (/api/cameras/<c>/depth.mjpg) instead.
+// A camera's view, used by the home tiles and the Cameras page. Until it shows a frame it
+// carries .nofeed and a "no frames yet" note with the reason: the simple sim renders no
+// cameras; otherwise it waits for the first frame. session.cameras_with_frames picks the note
+// when the server reports it.
+// depth: the camera's depth image in false colour instead.
+//
+// Frames come on the WebSocket (CAMS below), not one MJPEG URL per view: a browser keeps only
+// about six HTTP/1.1 connections per host, and six camera streams left none for the 3D view's
+// three.js. Only views in the visible page are asked for.
 function camView(c, depth = false) {
   const v = el("div", "camview nofeed");
   const img = el("img"); img.alt = depth ? `${c} depth` : c;
@@ -875,32 +2112,67 @@ function camView(c, depth = false) {
   note.append(mk("b", t("ov.no_frames")), mk("span", t(why)));
   note.children[0].dataset.i18n = "ov.no_frames"; note.children[1].dataset.i18n = why;
   v.append(img, note);
-  let tries = 0, timer = null, wasIn = false;
-  // Dropped: the session changed, or the view was in the page and has left it (re-rendered).
-  const dropped = () => {
-    if (v.isConnected) wasIn = true;
-    return S.session !== s0 || (wasIn && !v.isConnected);
-  };
-  const ok = () => { v.classList.remove("nofeed"); clearTimeout(timer); };
-  const path = `/api/cameras/${encodeURIComponent(c)}${depth ? "/depth" : ""}.mjpg`;
-  const load = () => { img.src = `${path}?t=${Date.now()}`; };
-  img.addEventListener("load", ok);
-  img.addEventListener("error", () => {
-    v.classList.add("nofeed");
-    clearTimeout(timer);
-    if (!dropped()) timer = setTimeout(load, Math.min(1000 * 2 ** tries++, 10000));
-  });
-  // A multipart stream may not fire load in every browser: a decoded frame also counts.
-  const poll = setInterval(() => {
-    if (img.naturalWidth > 0) ok();
-    if (img.naturalWidth > 0 || dropped()) clearInterval(poll);
-  }, 500);
-  load();
+  v.dataset.view = depth ? `depth:${c}` : c;
+  CAMS.all.add(v);
+  queueCamViews();
   return v;
 }
 
+// Camera views on the WebSocket: the page says which views it shows ({"type": "cameras",
+// "views": [...]}) and the server sends each new frame as a binary message, a one-byte name
+// length, the name ("<camera>" or "depth:<camera>"), then the JPEG.
+const CAMS = { all: new Set(), asked: "", url: new Map(), queued: false };
+// The views in the visible page; a view that has left the page (re-rendered) is forgotten.
+function shownCamViews() {
+  const want = new Set();
+  for (const v of CAMS.all) {
+    if (!v.isConnected) { CAMS.all.delete(v); continue; }
+    if (!document.hidden && v.closest(".page.active")) want.add(v.dataset.view);
+  }
+  return [...want].sort();
+}
+function syncCamViews() {
+  CAMS.queued = false;
+  const views = S.session ? shownCamViews() : [];
+  const key = views.join("\n");
+  if (!ws || ws.readyState !== 1 || key === CAMS.asked) return;
+  CAMS.asked = key;
+  ws.send(JSON.stringify({ type: "cameras", views }));
+}
+// After the DOM changes (a page switch, tiles rebuilt): one request per task at most.
+function queueCamViews() {
+  if (CAMS.queued) return;
+  CAMS.queued = true;
+  setTimeout(syncCamViews, 0);
+}
+document.addEventListener("visibilitychange", queueCamViews);
+function camFrame(buf) {
+  const u8 = new Uint8Array(buf), n = u8[0];
+  const view = new TextDecoder().decode(u8.subarray(1, 1 + n));
+  const url = URL.createObjectURL(new Blob([u8.subarray(1 + n)], { type: "image/jpeg" }));
+  const old = CAMS.url.get(view);
+  CAMS.url.set(view, url);
+  for (const v of CAMS.all) {
+    if (v.dataset.view !== view) continue;
+    $("img", v).src = url;
+    v.classList.remove("nofeed");
+  }
+  if (old) URL.revokeObjectURL(old);
+}
+
 // Cameras with depth: declared RGB-D, or seen giving a depth image.
+// A featured config (the picker's Featured tab), or one of its motion controls (the G1 connects as
+// g1_sonic_dex3): its depth views and force / tactile view are not shown for now (2026-12-20
+// user), only colour.
+function featuredSession(s) {
+  const name = cfgName(s);
+  return (S.configs || []).some((c) => c.featured && (c.name === name || (c.motion || []).includes(name)));
+}
+// The force / tactile sensors the pages show: none for a featured config (2026-12-20 user), the
+// server still streams their readings.
+const forceSensors = (s) => (featuredSession(s) ? [] : s.force_sensors || []);
 function depthCams(s) {
+  if (featuredSession(s)) return new Set();
   return new Set([...(s.depth_cameras || []), ...(s.cameras_with_depth || [])]);
 }
 
@@ -1051,7 +2323,7 @@ function m3dMsg(slot, lines) {
 }
 // Show the viewer in the visible host and poll poses while it is visible; else stop polling.
 function sync3d() {
-  if (!S.session) return;
+  if (!S.session && !benchScene()) { if (!S.session && M3.info && M3.info.scene) resetModel3d(); return; }
   const host = S.page === "cameras" ? $("#cam-3d") : S.page === "overview" ? $("#ov-3d") : null;
   if (!host) { M3.polling = false; return; }
   const slot = $(".m3d-host", host);
@@ -1696,9 +2968,13 @@ function updateChrome() {
   $("#btn-claim").classList.toggle("held", held);
   const taken = !held && !!(o && o.lease_note);
   $("#btn-claim").classList.toggle("taken", taken);
-  $("#lease-text").textContent = held ? t("lease.held") : taken ? t("lease.taken") : t("lease.none");
-  $("#btn-claim").setAttribute("aria-checked", held ? "true" : "false");
-  $("#btn-claim").title = held ? t("lease.click_release") : t("lease.click_claim");
+  const agent = held && !!o.agent_control;
+  $("#btn-claim").classList.toggle("agent", agent);
+  $("#lease-text").textContent = agent ? t("lease.agent") : held ? t("lease.held")
+    : taken ? t("lease.taken") : t("lease.none");
+  $("#btn-claim").setAttribute("aria-checked", held && !agent ? "true" : "false");
+  $("#btn-claim").title = agent ? t("lease.click_takeover") : held ? t("lease.click_release")
+    : t("lease.click_claim");
   $$("[data-control]").forEach((el) => (el.disabled = !held || (o && o.estopped)));
   const walking = !!(s && s.walking);
   $("#jt-hint").textContent = !s ? "" : s.mode === "view" ? t("jt.hint_view")
@@ -1726,7 +3002,7 @@ function updateChrome() {
   $("#walk-v").textContent = o && o.velocity ? o.velocity.map((x) => signed(x, 2)).join(" ") : "—";
   document.body.classList.toggle("estopped", !!(o && o.estopped));
   $("#estop-veil").classList.toggle("show", !!(o && o.estopped));
-  $("#sb-conn").textContent = "● " + (s ? cfgName(s) : t("top.not_connected"));
+  $("#sb-conn").textContent = "● " + topRobot(s);
   $("#sb-hz").textContent = o && o.loop_hz ? t("sb.loop", { hz: o.loop_hz }) : "";
   $("#sb-lat").textContent = o && isNum(o.obs_age) ? t("sb.obs_age", { ms: Math.round(o.obs_age * 1000) }) : "";
   $("#sb-error").textContent = o && o.error ? o.error : "";
@@ -1738,14 +3014,20 @@ let ws = null;
 function connectStream() {
   if (ws && ws.readyState <= 1) return;  // already open or opening (after a second login)
   ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/stream`);
-  // Back after being down (the server restarted): ask for the 3D model again.
-  ws.onopen = () => { if (S.wsDown && S.session) refetchModel3d(); };
+  ws.binaryType = "arraybuffer";  // camera frames (camFrame)
+  // Back after being down (the server restarted): ask for the 3D model again. A new socket
+  // starts with no camera views: ask for them again.
+  ws.onopen = () => {
+    if (S.wsDown && S.session) refetchModel3d();
+    CAMS.asked = ""; syncCamViews();
+  };
   ws.onmessage = (m) => {
     S.lastMsg = performance.now(); S.wsDown = false;
+    if (typeof m.data !== "string") { camFrame(m.data); return; }
     const d = JSON.parse(m.data);
     if (d.type === "idle") {
       // A page that needs no robot (Data) stays open; the others go back to the picker.
-      if (S.session) { S.session = null; onSession(); go(NO_ROBOT_PAGES.includes(S.page) ? S.page : "connect"); }
+      if (S.session) { S.session = null; onSession(); go(NO_ROBOT_PAGES.includes(S.page) || (S.page === "overview" && AG.bench) ? S.page : "connect"); }
       return;
     }
     if (d.type === "status") {
@@ -1756,10 +3038,11 @@ function connectStream() {
       return;
     }
     S.obs = d; updateChrome();
+    if (FV.view && S.session) FV.view.update(d);
     if (S.page === "overview") updateOverview();
     if (S.page === "info") { updateMonLink(); updateMonCtl(); updateMonObsExtra(); }
     // Joints updates on its own page, or when its UI is shown on the home stage.
-    if (S.page === "joints" || S.page === "overview") updateJoints();
+    if (S.page === "joints" || S.page === "overview") { updateJoints(); updateGrips(); }
   };
   ws.onclose = (e) => {
     if (e.code === 4401) { S.lastMsg = null; showLogin(); return; }  // logged out: the login form starts it again
@@ -1846,13 +3129,18 @@ async function loadUsers() {
 function renderUsers() {
   const list = S.users || [];
   $("#users").innerHTML = list.map((u) => `<tr>
-    <td><b>${esc(u.name)}</b></td><td>${u.admin ? t("users.admin") : t("users.user")}</td>
+    <td><b>${esc(u.name)}</b></td><td>${u.admin ? t("users.admin") : u.role === "agent" ? t("users.role_agent") : t("users.user")}</td>
     <td>${u.approved ? t("users.approved") : `<span class="tag-wait">${t("users.waiting")}</span>`}</td>
     <td class="col-time">${new Date(u.created * 1000).toLocaleString(locale())}</td>
     <td><div class="users-actions">
       ${u.approved ? "" : `<button class="btn small primary" data-approve="${esc(u.name)}">${t("users.approve")}</button>`}
+      ${u.name === S.user.name || u.admin ? "" : `<button class="btn small" data-role="${esc(u.name)}" data-to="${u.role === "agent" ? "user" : "agent"}">${t(u.role === "agent" ? "users.make_user" : "users.make_agent")}</button>`}
       ${u.name === S.user.name ? "" : `<button class="btn small" data-remove="${esc(u.name)}">${t("users.remove")}</button>`}
     </div></td></tr>`).join("");
+  $$("[data-role]").forEach((b) => b.addEventListener("click", async () => {
+    await act(`/api/auth/users/${encodeURIComponent(b.dataset.role)}/role`, { role: b.dataset.to });
+    loadUsers();
+  }));
   $$("[data-approve]").forEach((b) => b.addEventListener("click", async () => {
     await act(`/api/auth/users/${encodeURIComponent(b.dataset.approve)}/approve`, {}, t("toast.approved"));
     loadUsers();
@@ -1945,6 +3233,325 @@ function openDataset(name) {
 }
 $("#btn-data-reload").addEventListener("click", loadDatasets);
 
+// ------------------------------------------------------------------ hiBench page
+// Runs under the results directory (GET /api/bench/runs), read from hiBench's own files. A run
+// still being written is reread every BENCH_POLL_MS while the page shows.
+
+const BENCH = { runs: null, root: null, open: null, run: null, ended: "", task: null, error: null, timer: null };
+const BENCH_POLL_MS = 3000;
+const pct = (v) => (v == null ? "—" : (v * 100).toFixed(1) + "%");
+const ciText = (ci) => (ci ? `${pct(ci[0])} – ${pct(ci[1])}` : "—");
+const benchState = (s) => t("bench.st." + s);
+const isoTime = (s) => {
+  const d = s ? new Date(s) : null;
+  return d && !isNaN(d) ? d.toLocaleString(locale()) : "—";
+};
+
+function startBenchPage() {
+  if (!BENCH.timer) BENCH.timer = setInterval(() => {
+    if (S.page !== "bench") return;
+    loadBench(true);
+    // While a run started here is going, its output every poll; otherwise now and then.
+    const run = LAUNCH.info && LAUNCH.info.run;
+    if ((run && run.state !== "ended") || ++LAUNCH.ticks % 10 === 0) loadLaunch();
+  }, BENCH_POLL_MS);
+  loadBench();
+  loadLaunch();
+}
+function stopBenchPage() {
+  if (BENCH.timer) { clearInterval(BENCH.timer); BENCH.timer = null; }
+  stopLive();
+}
+
+async function loadBench(quiet = false) {
+  try {
+    const r = await api("/api/bench/runs");
+    Object.assign(BENCH, { runs: r.runs, root: r.root, error: null });
+    if (!BENCH.open && r.runs.length) BENCH.open = r.runs[0].id;
+    if (BENCH.open) {
+      const cur = r.runs.find((x) => x.id === BENCH.open);
+      // Reread the open run only when it changed (a running one does each poll).
+      if (!quiet || !BENCH.run || !cur || cur.modified !== BENCH.run.modified || cur.state === "running") {
+        BENCH.run = cur ? await api("/api/bench/runs/" + BENCH.open.split("/").map(encodeURIComponent).join("/")) : null;
+      }
+    }
+  } catch (e) { BENCH.error = e; }
+  renderBench();
+}
+
+function renderBench() {
+  const runs = BENCH.runs || [];
+  $("#bench-count").textContent = BENCH.runs ? t("bench.count", { n: runs.length }) : "";
+  $("#bench-root").textContent = BENCH.root ? t("bench.root", { dir: BENCH.root }) : "";
+  $("#bench-runs").innerHTML = runs.map((r, i) => {
+    const sm = r.summary || {};
+    const prog = r.episodes_expected ? `${r.episodes} / ${r.episodes_expected}` : String(r.episodes);
+    const macro = sm.complete ? pct(sm.macro_success_rate) : t("bench.partial");
+    return `<tr data-run="${i}" class="${r.id === BENCH.open ? "on" : ""}">
+      <td><b>${esc(r.benchmark || "?")}</b><div class="muted">${esc(r.id)}</div></td>
+      <td>${esc(r.policy || "—")}</td>
+      <td><span class="bench-st bench-st-${esc(r.state)}">${esc(benchState(r.state))}</span></td>
+      <td class="num">${esc(prog)}</td><td class="num">${esc(macro)}</td>
+      <td class="col-time">${esc(isoTime(r.started))}</td></tr>`;
+  }).join("");
+  $$("#bench-runs tr[data-run]").forEach((tr) => tr.addEventListener("click", async () => {
+    const id = runs[+tr.dataset.run].id;
+    if (id !== BENCH.open) { BENCH.open = id; BENCH.run = null; BENCH.task = null; await loadBench(); }
+    // The details sit below the list (off screen on a laptop): bring them up.
+    $("#bench-view").scrollIntoView({ behavior: "smooth", block: "start" });
+  }));
+  const empty = $("#bench-empty");
+  empty.textContent = BENCH.error ? errText(BENCH.error) : BENCH.runs && !runs.length ? t("bench.none") : "";
+  empty.hidden = !empty.textContent;
+  renderBenchRun();
+}
+
+function renderBenchRun() {
+  const r = BENCH.run, view = $("#bench-view");
+  view.hidden = !r;
+  if (!r) return;
+  $("#bench-open-name").textContent = `${r.benchmark} · ${r.policy || "—"}`;
+  $("#bench-open-meta").textContent = [r.host, isoTime(r.started), r.id].filter(Boolean).join(SEP());
+  const sm = r.summary || {};
+  const cards = [
+    [t("bench.state"), benchState(r.state)],
+    [t("bench.progress"), r.episodes_expected ? `${r.episodes} / ${r.episodes_expected}` : String(r.episodes)],
+    [t("bench.tasks_done"), `${sm.tasks_complete ?? "—"} / ${sm.tasks_expected ?? "—"}`],
+    [t("bench.micro"), sm.complete ? `${pct(sm.micro_success_rate)} (${ciText(sm.micro_ci95)})` : t("bench.partial")],
+    [t("bench.macro"), sm.complete ? `${pct(sm.macro_success_rate)}${sm.macro_ci95 ? ` (${ciText(sm.macro_ci95)})` : ""}` : t("bench.partial")],
+  ];
+  if (r.schema_ok === false) cards.push([t("bench.schema"), t("bench.schema_bad", { v: r.schema_version })]);
+  $("#bench-cards").innerHTML = cards.map(([k, v]) => `<div class="bench-card"><span class="muted">${esc(k)}</span><b>${esc(v)}</b></div>`).join("");
+  // A task row filters the episodes below to that task (click again: all of them).
+  $("#bench-tasks").innerHTML = (r.tasks || []).map((tk) => `<tr data-task="${esc(String(tk.task_id))}"
+    class="${String(tk.task_id) === BENCH.task ? "on" : ""}" title="${esc(t("bench.task_filter"))}">
+    <td class="num">${tk.task_id}</td>
+    <td>${esc(tk.name || "")}<div class="muted">${esc(tk.instruction || "")}</div></td>
+    <td class="num">${esc(pct(tk.success_rate))}</td><td>${esc(ciText(tk.success_ci95))}</td>
+    <td class="num">${tk.successes} / ${tk.episodes}${tk.expected != null && tk.expected !== tk.episodes ? ` <span class="muted">(${tk.expected})</span>` : ""}</td></tr>`).join("");
+  const sel = $("#bench-ended");
+  const counts = r.ended_counts || {};
+  sel.innerHTML = `<option value="">${esc(t("bench.all_ended", { n: (r.per_episode || []).length }))}</option>`
+    + Object.entries(counts).filter(([, n]) => n).map(([k, n]) =>
+      `<option value="${esc(k)}"${BENCH.ended === k ? " selected" : ""}>${esc(endedText(k))} (${n})</option>`).join("");
+  $$("#bench-tasks tr[data-task]").forEach((tr) => tr.addEventListener("click", () => {
+    BENCH.task = BENCH.task === tr.dataset.task ? null : tr.dataset.task;
+    renderBenchRun();
+    if (BENCH.task != null) $("#bench-eps").closest("table").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }));
+  const eps = (r.per_episode || []).filter((e) => (!BENCH.ended || e.ended === BENCH.ended)
+    && (BENCH.task == null || String(e.task_id) === BENCH.task));
+  $("#bench-task-on").hidden = BENCH.task == null;
+  $("#bench-task-on").textContent = BENCH.task == null ? "" : t("bench.task_on", { task: BENCH.task });
+  $("#bench-eps").innerHTML = eps.map((e) => `<tr>
+    <td class="num">${e.task_id}</td><td class="num">${e.trial}</td><td class="num">${e.seed ?? "—"}</td>
+    <td>${e.success ? `<b class="ok">${esc(t("bench.success"))}</b>` : esc(t("bench.fail"))}
+      ${e.error ? `<div class="err">${esc(e.error)}</div>` : ""}${e.self_summary ? `<div class="muted">${esc(t("bench.self", { s: e.self_summary }))}</div>` : ""}</td>
+    <td>${esc(endedText(e.ended))}</td><td class="num">${e.steps ?? "—"}</td>
+    <td class="num">${e.wall_s == null ? "—" : e.wall_s.toFixed(1)}</td></tr>`).join("");
+}
+const endedText = (k) => (k && hasT("bench.end." + k) ? t("bench.end." + k) : k || "—");
+
+// Start one hibench run (POST /api/bench/launch); its output and state come with each poll.
+const LAUNCH = { info: null, error: null, busy: false, suite: "", ticks: 0 };
+async function loadLaunch(refresh = false) {
+  try {
+    const r = refresh ? await api("/api/bench/launch/suites", { method: "POST" }) : null;
+    LAUNCH.info = await api("/api/bench/launch");
+    if (r) Object.assign(LAUNCH.info, r);
+    noteLaunch(LAUNCH.info);
+    LAUNCH.error = null;
+  } catch (e) { LAUNCH.error = e; LAUNCH.info = null; }
+  renderLaunch();
+}
+// "a=1 b=x" -> {a: 1, b: "x"}; a value that reads as JSON (number, true, null) is sent as such.
+function parseKv(text) {
+  const out = {};
+  for (const part of text.trim().split(/\s+/).filter(Boolean)) {
+    const i = part.indexOf("=");
+    if (i < 1) throw new Error(t("bench.kv_bad", { s: part }));
+    const v = part.slice(i + 1);
+    let val = v;
+    try { const j = JSON.parse(v); if (j === null || ["number", "boolean"].includes(typeof j)) val = j; } catch (e) { /* text */ }
+    out[part.slice(0, i)] = val;
+  }
+  return out;
+}
+function renderLaunch() {
+  const box = $("#bench-launch"), info = LAUNCH.info, why = $("#bench-launch-why");
+  if (LAUNCH.error && LAUNCH.error.status === 404) { box.hidden = true; return; }
+  box.hidden = false;
+  const avail = !!(info && info.available);
+  why.hidden = avail && !(info && info.problem) && info.may_start;
+  why.textContent = LAUNCH.error ? errText(LAUNCH.error)
+    : !info ? "" : !avail ? t("bench.no_hibench")
+    : !info.may_start ? t("bench.not_allowed") : info.problem || "";
+  $("#bench-hibench").textContent = avail ? info.hibench : "";
+  $("#bench-form").hidden = !avail || !info.may_start;
+  $("#btn-bench-suites").hidden = !avail;
+  if (!avail) { $("#bench-proc").hidden = true; return; }
+  const sel = $("#bench-suite"), keep = sel.value || LAUNCH.suite;
+  sel.innerHTML = info.suites.map((s) => `<option value="${esc(s.name)}"${s.checked && !s.python ? " disabled" : ""}>${esc(s.name)}${
+    !s.checked ? " · " + esc(t("bench.unchecked")) : !s.python ? " · " + esc(t("bench.no_env")) : ""}</option>`).join("");
+  if (keep && info.suites.some((s) => s.name === keep && (!s.checked || s.python))) sel.value = keep;
+  suiteNote();
+  const run = info.run, going = !!run && run.state !== "ended";
+  $("#btn-bench-start").disabled = going || LAUNCH.busy;
+  $("#btn-bench-stop").hidden = !going;
+  $("#btn-bench-stop").disabled = !going || run.state === "stopping";
+  $("#bench-proc").hidden = !run;
+  if (!run) { $("#bench-live").hidden = true; return; }
+  // The live view follows the run started here: polled while it goes, once more after.
+  if (S.page === "bench" && (run.state !== "ended" || !LIVE.info || LIVE.info.run_id !== run.id
+      || !["ended", "unavailable"].includes(LIVE.info.status))) startLive();
+  $("#bench-proc-title").textContent = `${run.suite} · ${run.policy}`;
+  const st = run.state === "ended" ? (run.stopped ? "interrupted" : run.returncode === 0 ? "finished" : "failed") : run.state;
+  const stEl = $("#bench-proc-state");
+  stEl.className = "bench-st bench-st-" + st;
+  stEl.textContent = t("bench.proc." + st, { code: run.returncode });
+  const log = $("#bench-log"), atEnd = log.scrollTop + log.clientHeight >= log.scrollHeight - 4;
+  log.textContent = (info.log || []).join("\n");
+  if (atEnd) log.scrollTop = log.scrollHeight;
+}
+function suiteNote() {
+  const info = LAUNCH.info, s = info && info.suites.find((x) => x.name === $("#bench-suite").value);
+  $("#bench-suite-note").textContent = !s ? "" : !s.checked ? t("bench.unchecked_note")
+    : s.ready === false ? t("bench.not_ready_note", { suite: s.name }) : "";
+}
+$("#bench-suite").addEventListener("change", () => { LAUNCH.suite = $("#bench-suite").value; suiteNote(); });
+$("#btn-bench-suites").addEventListener("click", async (e) => {
+  e.target.disabled = true;
+  await loadLaunch(true);
+  e.target.disabled = false;
+});
+$("#bench-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const num = (id) => ($(id).value === "" ? null : Number($(id).value));
+  let body;
+  try {
+    body = { suite: $("#bench-suite").value, policy: $("#bench-policy").value.trim(),
+      tasks: $("#bench-tasks-f").value.trim(), trials: num("#bench-trials"), max_steps: num("#bench-max-steps"),
+      options: parseKv($("#bench-options").value), policy_options: parseKv($("#bench-popts").value),
+      continue_on_error: $("#bench-coe").checked };
+  } catch (err) { toast(err.message, true); return; }
+  LAUNCH.busy = true; renderLaunch();
+  try {
+    const r = await api("/api/bench/launch", { method: "POST", body });
+    Object.assign(LAUNCH.info, r);
+    BENCH.open = r.run.id; BENCH.run = null;
+    toast(t("bench.started_toast"));
+  } catch (err) { toast(errText(err), true); }
+  LAUNCH.busy = false; renderLaunch();
+  setTimeout(() => loadBench(), 800);
+});
+$("#btn-bench-stop").addEventListener("click", async () => {
+  if (!confirm(t("bench.stop_confirm"))) return;
+  try { Object.assign(LAUNCH.info, await api("/api/bench/launch/stop", { method: "POST" })); } catch (err) { toast(errText(err), true); }
+  renderLaunch();
+});
+// The live view of the run started here (GET /api/bench/live, from its hiBench monitor socket),
+// every LIVE_POLL_MS while the page shows and a run is there. Each camera is an <img> of its
+// newest JPEG as the monitor sent it; a new one is asked for only when the last has loaded.
+const LIVE = { info: null, timer: null, imgs: new Map() };
+const LIVE_POLL_MS = 333;
+const LIVE_ST = ["waiting", "connecting", "live", "idle", "down", "full", "ended", "unavailable"];
+function startLive() {
+  if (!LIVE.timer) LIVE.timer = setInterval(() => { if (S.page === "bench") loadLive(); }, LIVE_POLL_MS);
+  loadLive();
+}
+function stopLive() {
+  if (LIVE.timer) { clearInterval(LIVE.timer); LIVE.timer = null; }
+}
+async function loadLive() {
+  try { LIVE.info = await api("/api/bench/live"); } catch (e) { LIVE.info = null; }
+  renderLive();
+  // Nothing more will come once the run's view has ended; the launch poll wakes it again.
+  const st = LIVE.info && LIVE.info.status;
+  if (!st || st === "none" || st === "ended" || st === "unavailable") stopLive();
+}
+const dash = (v) => (v == null || v === "" ? "—" : String(v));
+function renderLive() {
+  const box = $("#bench-live"), L = LIVE.info;
+  box.hidden = !L || !LIVE_ST.includes(L.status);
+  if (box.hidden) return;
+  const stEl = $("#bench-live-state");
+  stEl.className = "bench-st bench-live-" + L.status;
+  stEl.textContent = t("bench.live_st." + L.status);
+  const run = L.run || {}, ep = L.episode || {}, state = L.state || {}, end = L.run_end;
+  const note = L.status === "unavailable" ? t(L.reason === "no_monitor" ? "bench.live_no_monitor" : "bench.live_no_socket")
+    : L.status === "idle" ? t("bench.live_idle_note")
+    : L.status === "full" ? t("bench.live_full_note")
+    : L.status === "down" ? t(L.reason === "line_too_long" ? "bench.live_too_long" : "bench.live_down_note")
+    : L.status === "waiting" ? t("bench.live_waiting_note") : "";
+  const num = (v) => (Number.isFinite(v) ? String(v) : "—");
+  const steps = state.step != null || ep.max_steps != null ? `${num(state.step)} / ${num(ep.max_steps)}` : "—";
+  const cards = [
+    [t("bench.suite"), dash(run.benchmark)], [t("bench.policy"), dash(run.policy)],
+    [t("bench.task_short"), num(ep.task_id)], [t("bench.trial"), num(ep.trial)], [t("bench.seed"), num(ep.seed)],
+    [t("bench.live_steps"), steps], [t("bench.live_refused"), num(state.refused)],
+  ];
+  const cmd = L.command && L.command.accepted === false && L.command.reason
+    ? `<div class="bench-live-cmd">${esc(t("bench.live_last_refused", { why: L.command.reason }))}</div>` : "";
+  const endText = end ? (end.interrupted ? t("bench.live_run_interrupted")
+    : t("bench.live_run_done", { rate: pct(end.macro) })) : "";
+  const eps = (L.episodes || []).map((e) => `<tr><td class="num">${num(e.task_id)}</td><td class="num">${num(e.trial)}</td>
+    <td>${e.success ? `<b class="ok">${esc(t("bench.success"))}</b>` : esc(t("bench.fail"))}</td>
+    <td>${esc(endedText(e.ended))}</td><td class="num">${num(e.steps)}</td>
+    <td class="num">${Number.isFinite(e.wall_s) ? e.wall_s.toFixed(1) : "—"}</td></tr>`).join("");
+  const body = $("#bench-live-body");
+  // Built once per layout so the camera <img>s are kept between polls.
+  if (!body.querySelector(".bench-live-cams")) {
+    body.innerHTML = `<p class="muted bench-live-note"></p><div class="bench-cards bench-live-cards"></div>
+      <div class="bench-live-instr"></div><div class="bench-live-cmdbox"></div><div class="bench-live-cams"></div>
+      <div class="bench-live-end"></div><div class="bench-live-eps"></div>`;
+    LIVE.imgs.clear();
+  }
+  const noteEl = body.querySelector(".bench-live-note");
+  noteEl.textContent = note; noteEl.hidden = !note;
+  body.querySelector(".bench-live-cards").innerHTML = cards.map(([k, v]) =>
+    `<div class="bench-card"><span class="muted">${esc(k)}</span><b>${esc(v)}</b></div>`).join("");
+  const instr = ep.instruction || state.instruction;
+  body.querySelector(".bench-live-instr").innerHTML = instr
+    ? `<span class="muted">${esc(t("bench.live_instruction"))}</span> ${esc(instr)}` : "";
+  body.querySelector(".bench-live-cmdbox").innerHTML = cmd;
+  const endEl = body.querySelector(".bench-live-end");
+  endEl.textContent = endText; endEl.hidden = !endText;
+  body.querySelector(".bench-live-eps").innerHTML = eps ? `<h3>${esc(t("bench.live_recent"))}</h3>
+    <table class="events"><thead><tr><th class="num">${esc(t("bench.task_short"))}</th><th class="num">${esc(t("bench.trial"))}</th>
+    <th>${esc(t("bench.result"))}</th><th>${esc(t("bench.ended"))}</th><th class="num">${esc(t("bench.steps"))}</th>
+    <th class="num">${esc(t("bench.wall"))}</th></tr></thead><tbody>${eps}</tbody></table>` : "";
+  renderLiveCams(body.querySelector(".bench-live-cams"), L.cameras || []);
+}
+function renderLiveCams(box, cams) {
+  const names = new Set(cams.map((c) => c.name));
+  for (const [name, el] of LIVE.imgs) if (!names.has(name)) { el.remove(); LIVE.imgs.delete(name); }
+  for (const c of cams) {
+    let el = LIVE.imgs.get(c.name);
+    if (!el) {
+      el = document.createElement("figure");
+      el.className = "bench-live-cam";
+      const img = document.createElement("img");
+      img.alt = c.name;
+      img.addEventListener("load", () => { img.dataset.busy = ""; });
+      img.addEventListener("error", () => { img.dataset.busy = ""; });
+      const cap = document.createElement("figcaption");
+      cap.textContent = c.name;   // text, not markup
+      el.append(img, cap);
+      box.append(el);
+      LIVE.imgs.set(c.name, el);
+    }
+    const img = el.querySelector("img");
+    if (String(c.n) !== img.dataset.n && !img.dataset.busy) {
+      img.dataset.n = String(c.n); img.dataset.busy = "1";
+      img.src = `/api/bench/live/frames/${encodeURIComponent(c.name)}?n=${encodeURIComponent(c.n)}`;
+    }
+  }
+}
+
+$("#bench-ended").addEventListener("change", (e) => { BENCH.ended = e.target.value; renderBenchRun(); });
+$("#bench-task-on").addEventListener("click", () => { BENCH.task = null; renderBenchRun(); });
+$("#btn-bench-reload").addEventListener("click", () => loadBench());
+
 // The visualizer is same-origin: follow hiUI's theme without reloading it.
 function themeDataFrame() {
   try {
@@ -1959,8 +3566,10 @@ function themeDataFrame() {
 function onLang() {
   applyI18n(); renderToggles();
   if (S.configs.length) renderConfigs();
+  renderBenchCards();
   onSessionText(); onUser(); updateChrome(); updateHealth();
   if (S.wsDown) $("#sb-conn").textContent = "● " + t("sb.reconnecting");
+  renderAgent();
   if (S.session) {
     renderOverview(true); updateOverview();
     if (M3.viewer) M3.viewer.label();
@@ -1979,6 +3588,8 @@ function onLang() {
   if (S.page === "info") renderMonitor(); else renderAlerts();
   if (S.page === "users" && S.users) renderUsers();
   if (DATA.list || DATA.error) renderDatasets();
+  if (BENCH.runs || BENCH.error) renderBench();
+  if (LIVE.info) renderLive();
   if (document.body.classList.contains("need-login")) {
     $("#login-submit").textContent = loginTab === "register" ? t("login.register") : t("login.login");
     renderLoginText();
@@ -1987,7 +3598,7 @@ function onLang() {
 // The parts of onSession() that are text, without its side effects (rebuilding joints, history).
 function onSessionText() {
   const s = S.session;
-  $("#robot-name").textContent = s ? cfgName(s) : t("top.not_connected");
+  $("#robot-name").textContent = topRobot(s);
   $("#mode-tag").textContent = s ? t("mode." + s.mode) : "";
   const d = $("#btn-disconnect2"); if (d) d.textContent = t("connect.disconnect_short");
   const m = $("#connect-current .mode-tag"); if (m && s) m.textContent = t("mode." + s.mode);
@@ -2005,9 +3616,11 @@ onLang();
 async function enter() {
   await loadConfigs();
   const s = await api("/api/session");
-  const want = location.hash.slice(1);
-  if (s.connected) { S.session = s; onSession(); go(want || "overview"); }
-  else { onSession(); go(NO_ROBOT_PAGES.includes(want) ? want : "connect"); }
+  const h = location.hash.slice(1), want = PAGE_ALIAS[h] || h;
+  await pollAgent();  // a hiBench episode driven from here opens the overview with no robot
+  // "#agent" opens the panel (go sets it); "#overview" closes it.
+  if (s.connected) { S.session = s; onSession(); go(h || "overview"); }
+  else { onSession(); go(NO_ROBOT_PAGES.includes(want) || (want === "overview" && AG.bench) ? h : "connect"); }
   S.started = true;  // hashchange routes from here on (before, the login page is up)
   connectStream();
 }

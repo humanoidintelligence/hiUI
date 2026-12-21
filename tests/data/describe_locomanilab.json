@@ -1,0 +1,1979 @@
+{
+  "tool": "hibench describe",
+  "schema": 1,
+  "suites": [
+    {
+      "suite": "locomanilab",
+      "options": {},
+      "simulator": "robosuite",
+      "robot": {
+        "name": "locomanilab-g1-sonic",
+        "kind": "humanoid",
+        "dofs": 43,
+        "joints": [
+          "left_hip_pitch_joint",
+          "left_hip_roll_joint",
+          "left_hip_yaw_joint",
+          "left_knee_joint",
+          "left_ankle_pitch_joint",
+          "left_ankle_roll_joint",
+          "right_hip_pitch_joint",
+          "right_hip_roll_joint",
+          "right_hip_yaw_joint",
+          "right_knee_joint",
+          "right_ankle_pitch_joint",
+          "right_ankle_roll_joint",
+          "waist_yaw_joint",
+          "waist_roll_joint",
+          "waist_pitch_joint",
+          "left_shoulder_pitch_joint",
+          "left_shoulder_roll_joint",
+          "left_shoulder_yaw_joint",
+          "left_elbow_joint",
+          "left_wrist_roll_joint",
+          "left_wrist_pitch_joint",
+          "left_wrist_yaw_joint",
+          "left_hand_thumb_0_joint",
+          "left_hand_thumb_1_joint",
+          "left_hand_thumb_2_joint",
+          "left_hand_index_0_joint",
+          "left_hand_index_1_joint",
+          "left_hand_middle_0_joint",
+          "left_hand_middle_1_joint",
+          "right_shoulder_pitch_joint",
+          "right_shoulder_roll_joint",
+          "right_shoulder_yaw_joint",
+          "right_elbow_joint",
+          "right_wrist_roll_joint",
+          "right_wrist_pitch_joint",
+          "right_wrist_yaw_joint",
+          "right_hand_thumb_0_joint",
+          "right_hand_thumb_1_joint",
+          "right_hand_thumb_2_joint",
+          "right_hand_index_0_joint",
+          "right_hand_index_1_joint",
+          "right_hand_middle_0_joint",
+          "right_hand_middle_1_joint"
+        ],
+        "floating_base": true,
+        "end_effectors": [],
+        "cameras": [
+          {
+            "name": "ego_view",
+            "width": 320,
+            "height": 240
+          }
+        ],
+        "control_hz": 50,
+        "action_modes": [
+          "motion_latent"
+        ]
+      },
+      "provides_robot": true,
+      "variants": {
+        "option": "wbc",
+        "values": [
+          "sonic",
+          "heft",
+          "amo"
+        ],
+        "default": "sonic",
+        "current": "sonic",
+        "changes_tasks": false
+      },
+      "tasks": [
+        {
+          "id": 0,
+          "name": "HolodeckApproachDesk_scene117",
+          "instruction": "walk to the desk",
+          "trials": 20,
+          "max_steps": 467,
+          "max_wall_s": null
+        },
+        {
+          "id": 1,
+          "name": "HolodeckCloseDrawer_scene117",
+          "instruction": "Close the dresser drawer closest to the desk.",
+          "trials": 20,
+          "max_steps": 471,
+          "max_wall_s": null
+        },
+        {
+          "id": 2,
+          "name": "HolodeckCloseLaptop_scene117",
+          "instruction": "close the laptop lid in front of you",
+          "trials": 20,
+          "max_steps": 1099,
+          "max_wall_s": null
+        },
+        {
+          "id": 3,
+          "name": "HolodeckCloseMugLid_scene117",
+          "instruction": "put the lid back on the jar",
+          "trials": 20,
+          "max_steps": 953,
+          "max_wall_s": null
+        },
+        {
+          "id": 4,
+          "name": "HolodeckMoveCupToCenter_scene117",
+          "instruction": "move the glass cup to the center",
+          "trials": 20,
+          "max_steps": 1045,
+          "max_wall_s": null
+        },
+        {
+          "id": 5,
+          "name": "HolodeckMoveCupToCorner_scene117",
+          "instruction": "move the glass cup to either robot-side desk corner",
+          "trials": 20,
+          "max_steps": 588,
+          "max_wall_s": null
+        },
+        {
+          "id": 6,
+          "name": "HolodeckOpenDrawer_scene117",
+          "instruction": "Open the dresser drawer closest to the desk.",
+          "trials": 20,
+          "max_steps": 744,
+          "max_wall_s": null
+        },
+        {
+          "id": 7,
+          "name": "HolodeckOpenLaptop_scene117",
+          "instruction": "open the laptop lid in front of you",
+          "trials": 20,
+          "max_steps": 1286,
+          "max_wall_s": null
+        },
+        {
+          "id": 8,
+          "name": "HolodeckOpenMugLid_scene117",
+          "instruction": "remove the lid from the jar",
+          "trials": 20,
+          "max_steps": 672,
+          "max_wall_s": null
+        },
+        {
+          "id": 9,
+          "name": "HolodeckPickBookFromDresser_scene117",
+          "instruction": "pick up the closed book from the side table by the window and lift it",
+          "trials": 20,
+          "max_steps": 787,
+          "max_wall_s": null
+        },
+        {
+          "id": 10,
+          "name": "IThorBathroomApproachToilet_scene401",
+          "instruction": "walk over to the toilet and stand next to it",
+          "trials": 20,
+          "max_steps": 882,
+          "max_wall_s": null
+        },
+        {
+          "id": 11,
+          "name": "IThorBathroomCloseCabinetDoor_scene418",
+          "instruction": "close the bathroom cabinet door",
+          "trials": 20,
+          "max_steps": 491,
+          "max_wall_s": null
+        },
+        {
+          "id": 12,
+          "name": "IThorBathroomCloseLowerDrawer_scene415",
+          "instruction": "crouch slightly and close the lower bathroom drawer",
+          "trials": 20,
+          "max_steps": 365,
+          "max_wall_s": null
+        },
+        {
+          "id": 13,
+          "name": "IThorBathroomCloseShowerDoor_scene407",
+          "instruction": "close the shower door",
+          "trials": 20,
+          "max_steps": 523,
+          "max_wall_s": null
+        },
+        {
+          "id": 14,
+          "name": "IThorBathroomLiftScrubBrush_scene401",
+          "instruction": "pick up the scrub brush",
+          "trials": 20,
+          "max_steps": 1182,
+          "max_wall_s": null
+        },
+        {
+          "id": 15,
+          "name": "IThorBathroomLiftSoapBottle_scene401",
+          "instruction": "pick up the soap bottle",
+          "trials": 20,
+          "max_steps": 825,
+          "max_wall_s": null
+        },
+        {
+          "id": 16,
+          "name": "IThorBathroomOpenCabinetDoor_scene418",
+          "instruction": "open the bathroom cabinet door halfway",
+          "trials": 20,
+          "max_steps": 668,
+          "max_wall_s": null
+        },
+        {
+          "id": 17,
+          "name": "IThorBathroomOpenLowerDrawer_scene415",
+          "instruction": "crouch slightly and open the lower bathroom drawer",
+          "trials": 20,
+          "max_steps": 573,
+          "max_wall_s": null
+        },
+        {
+          "id": 18,
+          "name": "IThorBathroomOpenShowerDoor_scene407",
+          "instruction": "open the shower door",
+          "trials": 20,
+          "max_steps": 831,
+          "max_wall_s": null
+        },
+        {
+          "id": 19,
+          "name": "IThorBathroomPutSpongeInBathtub_scene401",
+          "instruction": "pick up the sponge from the bathtub rim and put it in the bathtub",
+          "trials": 20,
+          "max_steps": 750,
+          "max_wall_s": null
+        },
+        {
+          "id": 20,
+          "name": "IThorBedroomApproachBed_scene329",
+          "instruction": "walk to the bed",
+          "trials": 20,
+          "max_steps": 553,
+          "max_wall_s": null
+        },
+        {
+          "id": 21,
+          "name": "IThorBedroomBoxedFoodIntoBasket_scene329",
+          "instruction": "put the boxed food in the basket",
+          "trials": 20,
+          "max_steps": 483,
+          "max_wall_s": null
+        },
+        {
+          "id": 22,
+          "name": "IThorBedroomCanIntoBasket_scene329",
+          "instruction": "put the can in the basket",
+          "trials": 20,
+          "max_steps": 731,
+          "max_wall_s": null
+        },
+        {
+          "id": 23,
+          "name": "IThorBedroomCloseBoxFlap_scene329",
+          "instruction": "close the outer flap of the floor box",
+          "trials": 20,
+          "max_steps": 631,
+          "max_wall_s": null
+        },
+        {
+          "id": 24,
+          "name": "IThorBedroomCloseDrawer_scene329",
+          "instruction": "close the opposite bedside drawer",
+          "trials": 20,
+          "max_steps": 404,
+          "max_wall_s": null
+        },
+        {
+          "id": 25,
+          "name": "IThorBedroomCloseLaptop_scene329",
+          "instruction": "close the laptop lid",
+          "trials": 20,
+          "max_steps": 351,
+          "max_wall_s": null
+        },
+        {
+          "id": 26,
+          "name": "IThorBedroomLiftBasketFromFloor_scene329",
+          "instruction": "pick up the basket from the low bedroom stool",
+          "trials": 20,
+          "max_steps": 590,
+          "max_wall_s": null
+        },
+        {
+          "id": 27,
+          "name": "IThorBedroomOpenBoxFlap_scene329",
+          "instruction": "open the outer flap of the floor box",
+          "trials": 20,
+          "max_steps": 715,
+          "max_wall_s": null
+        },
+        {
+          "id": 28,
+          "name": "IThorBedroomOpenDrawer_scene329",
+          "instruction": "open the opposite bedside drawer",
+          "trials": 20,
+          "max_steps": 703,
+          "max_wall_s": null
+        },
+        {
+          "id": 29,
+          "name": "IThorBedroomOpenLaptop_scene329",
+          "instruction": "open the laptop lid",
+          "trials": 20,
+          "max_steps": 464,
+          "max_wall_s": null
+        },
+        {
+          "id": 30,
+          "name": "IThorKitchenAppleIntoBox_scene13",
+          "instruction": "put the apple into the box",
+          "trials": 20,
+          "max_steps": 502,
+          "max_wall_s": null
+        },
+        {
+          "id": 31,
+          "name": "IThorKitchenApproachFridge_scene13",
+          "instruction": "walk over to the fridge and stand next to it",
+          "trials": 20,
+          "max_steps": 837,
+          "max_wall_s": null
+        },
+        {
+          "id": 32,
+          "name": "IThorKitchenBendAndPutAppleOnPlate_scene13",
+          "instruction": "bend down and put the apple on the plate on the low table",
+          "trials": 20,
+          "max_steps": 545,
+          "max_wall_s": null
+        },
+        {
+          "id": 33,
+          "name": "IThorKitchenBreadOnPlate_scene13",
+          "instruction": "put the bread on the plate on the table",
+          "trials": 20,
+          "max_steps": 439,
+          "max_wall_s": null
+        },
+        {
+          "id": 34,
+          "name": "IThorKitchenCloseCabinet_scene13",
+          "instruction": "close the cabinet door in front of you",
+          "trials": 20,
+          "max_steps": 300,
+          "max_wall_s": null
+        },
+        {
+          "id": 35,
+          "name": "IThorKitchenCloseDrawer_scene13",
+          "instruction": "close the drawer in front of you",
+          "trials": 20,
+          "max_steps": 389,
+          "max_wall_s": null
+        },
+        {
+          "id": 36,
+          "name": "IThorKitchenCloseFridge_scene13",
+          "instruction": "close the fridge door in front of you",
+          "trials": 20,
+          "max_steps": 522,
+          "max_wall_s": null
+        },
+        {
+          "id": 37,
+          "name": "IThorKitchenCupToSink_scene13",
+          "instruction": "pick up the cup beside the sink and put it into the sink",
+          "trials": 20,
+          "max_steps": 516,
+          "max_wall_s": null
+        },
+        {
+          "id": 38,
+          "name": "IThorKitchenOpenCabinet_scene13",
+          "instruction": "open the cabinet door in front of you",
+          "trials": 20,
+          "max_steps": 775,
+          "max_wall_s": null
+        },
+        {
+          "id": 39,
+          "name": "IThorKitchenOpenDrawer_scene13",
+          "instruction": "open the drawer in front of you",
+          "trials": 20,
+          "max_steps": 539,
+          "max_wall_s": null
+        },
+        {
+          "id": 40,
+          "name": "IThorKitchenOpenFridge_scene13",
+          "instruction": "open the fridge door in front of you",
+          "trials": 20,
+          "max_steps": 469,
+          "max_wall_s": null
+        },
+        {
+          "id": 41,
+          "name": "IThorLivingRoomApproachSofa_scene209",
+          "instruction": "walk over to the sofa and stand next to it",
+          "trials": 20,
+          "max_steps": 592,
+          "max_wall_s": null
+        },
+        {
+          "id": 42,
+          "name": "IThorLivingRoomBookIntoBasket_scene209",
+          "instruction": "pick up the book and place it in the basket",
+          "trials": 20,
+          "max_steps": 569,
+          "max_wall_s": null
+        },
+        {
+          "id": 43,
+          "name": "IThorLivingRoomCandleToBasket_scene209",
+          "instruction": "pick up the candle and place it in the basket",
+          "trials": 20,
+          "max_steps": 534,
+          "max_wall_s": null
+        },
+        {
+          "id": 44,
+          "name": "IThorLivingRoomCloseBoxFlap_scene209",
+          "instruction": "close the box flap",
+          "trials": 20,
+          "max_steps": 476,
+          "max_wall_s": null
+        },
+        {
+          "id": 45,
+          "name": "IThorLivingRoomCloseDrawer_scene209",
+          "instruction": "close the drawer in front of you",
+          "trials": 20,
+          "max_steps": 357,
+          "max_wall_s": null
+        },
+        {
+          "id": 46,
+          "name": "IThorLivingRoomCloseLaptop_scene209",
+          "instruction": "close the laptop lid in front of you",
+          "trials": 20,
+          "max_steps": 412,
+          "max_wall_s": null
+        },
+        {
+          "id": 47,
+          "name": "IThorLivingRoomOpenBoxFlap_scene209",
+          "instruction": "open the box flap",
+          "trials": 20,
+          "max_steps": 579,
+          "max_wall_s": null
+        },
+        {
+          "id": 48,
+          "name": "IThorLivingRoomOpenDrawer_scene209",
+          "instruction": "open the drawer in front of you",
+          "trials": 20,
+          "max_steps": 825,
+          "max_wall_s": null
+        },
+        {
+          "id": 49,
+          "name": "IThorLivingRoomOpenLaptop_scene209",
+          "instruction": "open the laptop lid in front of you",
+          "trials": 20,
+          "max_steps": 534,
+          "max_wall_s": null
+        },
+        {
+          "id": 50,
+          "name": "HolodeckIceCubeInGlass_scene117",
+          "instruction": "pick up an ice cube and put it into the glass cup",
+          "trials": 10,
+          "max_steps": 942,
+          "max_wall_s": null
+        },
+        {
+          "id": 51,
+          "name": "HolodeckPickBoxFromFloor_scene117",
+          "instruction": "pick up the cardboard box from the floor and lift it",
+          "trials": 10,
+          "max_steps": 525,
+          "max_wall_s": null
+        },
+        {
+          "id": 52,
+          "name": "HolodeckPickCupFromDesk_scene117",
+          "instruction": "pick up the glass cup from the desk and lift it",
+          "trials": 10,
+          "max_steps": 753,
+          "max_wall_s": null
+        },
+        {
+          "id": 53,
+          "name": "HolodeckPlaceBoxOnDesk_scene117",
+          "instruction": "pick up the cardboard box and place it on the desk",
+          "trials": 10,
+          "max_steps": 843,
+          "max_wall_s": null
+        },
+        {
+          "id": 54,
+          "name": "HolodeckPlaceBoxOnFloor_scene117",
+          "instruction": "pick up the cardboard box from the desk and place it on the floor",
+          "trials": 10,
+          "max_steps": 801,
+          "max_wall_s": null
+        },
+        {
+          "id": 55,
+          "name": "HolodeckPlaceCupOnPlacemat_scene117",
+          "instruction": "pick up the cup from the desk and place it on the placemat",
+          "trials": 10,
+          "max_steps": 632,
+          "max_wall_s": null
+        },
+        {
+          "id": 56,
+          "name": "HolodeckPullChairFromDesk_scene117",
+          "instruction": "pull the black office chair out from under the desk",
+          "trials": 10,
+          "max_steps": 650,
+          "max_wall_s": null
+        },
+        {
+          "id": 57,
+          "name": "HolodeckSugarCubeInJar_scene117",
+          "instruction": "pick up the enlarged sugar cube and place it inside the open jar",
+          "trials": 10,
+          "max_steps": 1000,
+          "max_wall_s": null
+        },
+        {
+          "id": 58,
+          "name": "HolodeckTakeTissueBoxFromOpenDrawer_scene117",
+          "instruction": "Take the tissue box out of the open drawer.",
+          "trials": 10,
+          "max_steps": 922,
+          "max_wall_s": null
+        },
+        {
+          "id": 59,
+          "name": "IThorBathroomCloseToiletLid_scene401",
+          "instruction": "close the toilet lid",
+          "trials": 10,
+          "max_steps": 802,
+          "max_wall_s": null
+        },
+        {
+          "id": 60,
+          "name": "IThorBathroomLiftCandleFromFloor_scene401",
+          "instruction": "pick up the bathroom candle from the low floor-standing stool",
+          "trials": 10,
+          "max_steps": 687,
+          "max_wall_s": null
+        },
+        {
+          "id": 61,
+          "name": "IThorBathroomLiftSprayBottle_scene401",
+          "instruction": "pick up the spray bottle",
+          "trials": 10,
+          "max_steps": 870,
+          "max_wall_s": null
+        },
+        {
+          "id": 62,
+          "name": "IThorBathroomLiftToiletPaperRoll_scene401",
+          "instruction": "pick up the toilet paper roll",
+          "trials": 10,
+          "max_steps": 1076,
+          "max_wall_s": null
+        },
+        {
+          "id": 63,
+          "name": "IThorBathroomOpenToiletLid_scene401",
+          "instruction": "open the toilet lid",
+          "trials": 10,
+          "max_steps": 577,
+          "max_wall_s": null
+        },
+        {
+          "id": 64,
+          "name": "IThorBathroomSoapToLowerShelf_scene401",
+          "instruction": "pick up the bar of soap from the second-lowest wall shelf and place it on the lowest shelf",
+          "trials": 10,
+          "max_steps": 1413,
+          "max_wall_s": null
+        },
+        {
+          "id": 65,
+          "name": "IThorBathroomStandSoapBottleUpright_scene401",
+          "instruction": "stand the soap bottle upright",
+          "trials": 10,
+          "max_steps": 934,
+          "max_wall_s": null
+        },
+        {
+          "id": 66,
+          "name": "IThorBathroomToiletPaperRollIntoBin_scene401",
+          "instruction": "put the toilet paper roll into the bin",
+          "trials": 10,
+          "max_steps": 1417,
+          "max_wall_s": null
+        },
+        {
+          "id": 67,
+          "name": "IThorBedroomCloseTopDrawer_scene329",
+          "instruction": "close the top bedside drawer",
+          "trials": 10,
+          "max_steps": 318,
+          "max_wall_s": null
+        },
+        {
+          "id": 68,
+          "name": "IThorBedroomLiftBasket_scene329",
+          "instruction": "pick up the basket and lift it",
+          "trials": 10,
+          "max_steps": 441,
+          "max_wall_s": null
+        },
+        {
+          "id": 69,
+          "name": "IThorBedroomMugIntoBasket_scene329",
+          "instruction": "put the mug in the basket",
+          "trials": 10,
+          "max_steps": 745,
+          "max_wall_s": null
+        },
+        {
+          "id": 70,
+          "name": "IThorBedroomOpenTopDrawer_scene329",
+          "instruction": "open the top bedside drawer",
+          "trials": 10,
+          "max_steps": 1034,
+          "max_wall_s": null
+        },
+        {
+          "id": 71,
+          "name": "IThorKitchenAppleOnPlate_scene13",
+          "instruction": "put the apple on the plate on the table",
+          "trials": 10,
+          "max_steps": 489,
+          "max_wall_s": null
+        },
+        {
+          "id": 72,
+          "name": "IThorKitchenBowlToSink_scene13",
+          "instruction": "pick up the bowl beside the sink and put it into the sink",
+          "trials": 10,
+          "max_steps": 589,
+          "max_wall_s": null
+        },
+        {
+          "id": 73,
+          "name": "IThorKitchenCheeseOnPlate_scene13",
+          "instruction": "put the cheese on the plate on the table",
+          "trials": 10,
+          "max_steps": 490,
+          "max_wall_s": null
+        },
+        {
+          "id": 74,
+          "name": "IThorKitchenCloseOven_scene13",
+          "instruction": "close the oven door in front of you",
+          "trials": 10,
+          "max_steps": 643,
+          "max_wall_s": null
+        },
+        {
+          "id": 75,
+          "name": "IThorKitchenCupIntoBox_scene13",
+          "instruction": "put the cup into the box",
+          "trials": 10,
+          "max_steps": 482,
+          "max_wall_s": null
+        },
+        {
+          "id": 76,
+          "name": "IThorKitchenCupStack_scene13",
+          "instruction": "stack the two cups on the table",
+          "trials": 10,
+          "max_steps": 748,
+          "max_wall_s": null
+        },
+        {
+          "id": 77,
+          "name": "IThorKitchenLiftEggplant_scene13",
+          "instruction": "lift the eggplant from the table by 0.3 meters",
+          "trials": 10,
+          "max_steps": 455,
+          "max_wall_s": null
+        },
+        {
+          "id": 78,
+          "name": "IThorKitchenLiftPlate_scene13",
+          "instruction": "lift the plate from the table by 0.3 meters",
+          "trials": 10,
+          "max_steps": 649,
+          "max_wall_s": null
+        },
+        {
+          "id": 79,
+          "name": "IThorKitchenLiftSaltShaker_scene13",
+          "instruction": "lift the salt shaker from the table by 0.3 meters",
+          "trials": 10,
+          "max_steps": 419,
+          "max_wall_s": null
+        },
+        {
+          "id": 80,
+          "name": "IThorKitchenMugOnPlate_scene13",
+          "instruction": "put the mug on the plate on the table",
+          "trials": 10,
+          "max_steps": 519,
+          "max_wall_s": null
+        },
+        {
+          "id": 81,
+          "name": "IThorKitchenOpenOven_scene13",
+          "instruction": "open the oven door in front of you",
+          "trials": 10,
+          "max_steps": 478,
+          "max_wall_s": null
+        },
+        {
+          "id": 82,
+          "name": "IThorKitchenPanTableToStove_scene13",
+          "instruction": "pick up the frying pan from the table beside the stove and place it on the stove",
+          "trials": 10,
+          "max_steps": 662,
+          "max_wall_s": null
+        },
+        {
+          "id": 83,
+          "name": "IThorKitchenStandCannedDrinkUpright_scene13",
+          "instruction": "stand the canned drink that is lying on its side upright on the table",
+          "trials": 10,
+          "max_steps": 643,
+          "max_wall_s": null
+        },
+        {
+          "id": 84,
+          "name": "IThorKitchenStatueIntoBox_scene13",
+          "instruction": "put the statue into the box",
+          "trials": 10,
+          "max_steps": 479,
+          "max_wall_s": null
+        },
+        {
+          "id": 85,
+          "name": "IThorLivingRoomLiftCupAmongObjects_scene209",
+          "instruction": "lift the cup from the table with five objects",
+          "trials": 10,
+          "max_steps": 448,
+          "max_wall_s": null
+        },
+        {
+          "id": 86,
+          "name": "IThorLivingRoomLiftDumbbell_scene209",
+          "instruction": "lift the dumbbell from the edge of the table",
+          "trials": 10,
+          "max_steps": 751,
+          "max_wall_s": null
+        },
+        {
+          "id": 87,
+          "name": "IThorLivingRoomLiftStatue_scene209",
+          "instruction": "lift the statue from the edge of the table",
+          "trials": 10,
+          "max_steps": 600,
+          "max_wall_s": null
+        },
+        {
+          "id": 88,
+          "name": "IThorLivingRoomLiftWateringCan_scene209",
+          "instruction": "lift the watering can from the edge of the table",
+          "trials": 10,
+          "max_steps": 654,
+          "max_wall_s": null
+        },
+        {
+          "id": 89,
+          "name": "IThorLivingRoomPourBlockFromBasket_scene209",
+          "instruction": "pick up the basket and tilt it to pour the block out",
+          "trials": 10,
+          "max_steps": 713,
+          "max_wall_s": null
+        },
+        {
+          "id": 90,
+          "name": "IThorLivingRoomPourIceFromCup_scene209",
+          "instruction": "pick up the cup and pour its ice cube out onto the surface",
+          "trials": 10,
+          "max_steps": 573,
+          "max_wall_s": null
+        },
+        {
+          "id": 91,
+          "name": "IThorLivingRoomPushBasketball_scene209",
+          "instruction": "push the basketball across the table",
+          "trials": 10,
+          "max_steps": 493,
+          "max_wall_s": null
+        },
+        {
+          "id": 92,
+          "name": "IThorLivingRoomPushBlockToTargetRegion_scene209",
+          "instruction": "push the small block into the target region",
+          "trials": 10,
+          "max_steps": 743,
+          "max_wall_s": null
+        },
+        {
+          "id": 93,
+          "name": "IThorLivingRoomRemoteToBasket_scene209",
+          "instruction": "pick up the remote control and place it in the basket",
+          "trials": 10,
+          "max_steps": 729,
+          "max_wall_s": null
+        },
+        {
+          "id": 94,
+          "name": "IThorLivingRoomStackBookOnBook_scene209",
+          "instruction": "stack one book on top of the other book",
+          "trials": 10,
+          "max_steps": 619,
+          "max_wall_s": null
+        },
+        {
+          "id": 95,
+          "name": "IThorLivingRoomTissueBoxToBasket_scene209",
+          "instruction": "pick up the tissue box and place it in the basket",
+          "trials": 10,
+          "max_steps": 549,
+          "max_wall_s": null
+        },
+        {
+          "id": 96,
+          "name": "HolodeckInsertFolderIntoShelf_scene1018",
+          "instruction": "pick up the folder from the nearest desk and insert it into the middle shelf of the file rack",
+          "trials": 10,
+          "max_steps": 799,
+          "max_wall_s": null
+        },
+        {
+          "id": 97,
+          "name": "HolodeckRemoveFolderFromShelf_scene1018",
+          "instruction": "grasp the folder from the middle shelf and move it completely outside the shelf space",
+          "trials": 10,
+          "max_steps": 518,
+          "max_wall_s": null
+        },
+        {
+          "id": 98,
+          "name": "IThorBedroomCloseHamperLid_scene306",
+          "instruction": "close the laundry hamper lid",
+          "trials": 10,
+          "max_steps": 353,
+          "max_wall_s": null
+        },
+        {
+          "id": 99,
+          "name": "IThorBedroomCloseSafeDoor_scene323",
+          "instruction": "close the safe door",
+          "trials": 10,
+          "max_steps": 462,
+          "max_wall_s": null
+        },
+        {
+          "id": 100,
+          "name": "IThorBedroomOpenHamperLid_scene306",
+          "instruction": "open the laundry hamper lid",
+          "trials": 10,
+          "max_steps": 547,
+          "max_wall_s": null
+        },
+        {
+          "id": 101,
+          "name": "IThorBedroomOpenSafeDoor_scene323",
+          "instruction": "open the safe door",
+          "trials": 10,
+          "max_steps": 408,
+          "max_wall_s": null
+        },
+        {
+          "id": 102,
+          "name": "HolodeckApproachDeskIceCubePlaceCupThenPickCup_scene117",
+          "instruction": "walk to the desk, put the ice cube in the cup, place the cup on the placemat, then pick up that glass cup",
+          "trials": 20,
+          "max_steps": 2209,
+          "max_wall_s": null
+        },
+        {
+          "id": 103,
+          "name": "HolodeckApproachDeskThenCloseLaptopMoveCup_scene117",
+          "instruction": "walk to the desk, close the laptop, then move the glass cup to a corner",
+          "trials": 20,
+          "max_steps": 3171,
+          "max_wall_s": null
+        },
+        {
+          "id": 104,
+          "name": "HolodeckApproachDeskThenOpenJar_scene117",
+          "instruction": "walk to the desk, then open the jar",
+          "trials": 20,
+          "max_steps": 1149,
+          "max_wall_s": null
+        },
+        {
+          "id": 105,
+          "name": "HolodeckApproachDeskThenPullChair_scene117",
+          "instruction": "walk to the desk, then pull the chair out from under it",
+          "trials": 20,
+          "max_steps": 865,
+          "max_wall_s": null
+        },
+        {
+          "id": 106,
+          "name": "HolodeckApproachTrashCanThenPickBoxFromFloor_scene117",
+          "instruction": "walk to the trash can, then pick up the cardboard box from the floor",
+          "trials": 20,
+          "max_steps": 1443,
+          "max_wall_s": null
+        },
+        {
+          "id": 107,
+          "name": "HolodeckApproachWindowThenDeskThenPickCup_scene117",
+          "instruction": "walk to the rightmost window, walk to the desk, then pick up the glass cup",
+          "trials": 20,
+          "max_steps": 3073,
+          "max_wall_s": null
+        },
+        {
+          "id": 108,
+          "name": "HolodeckIceCubeThenPlaceCup_scene117",
+          "instruction": "put the ice cube in the cup, then move the cup onto the placemat",
+          "trials": 20,
+          "max_steps": 1434,
+          "max_wall_s": null
+        },
+        {
+          "id": 109,
+          "name": "HolodeckOpenDrawerTakeTissueBoxToDesk_scene117",
+          "instruction": "open the dresser drawer, take out the tissue box, then place it on the desk",
+          "trials": 20,
+          "max_steps": 2267,
+          "max_wall_s": null
+        },
+        {
+          "id": 110,
+          "name": "HolodeckOpenJarAddSugarThenCloseJar_scene117",
+          "instruction": "remove the jar lid, put the sugar cube into the jar, then put the lid back on",
+          "trials": 20,
+          "max_steps": 2526,
+          "max_wall_s": null
+        },
+        {
+          "id": 111,
+          "name": "HolodeckThrowBottleIntoTrashCan_scene117",
+          "instruction": "pick up the empty bottle from the side table and throw it into the trash can",
+          "trials": 20,
+          "max_steps": 940,
+          "max_wall_s": null
+        },
+        {
+          "id": 112,
+          "name": "IThorBathroomApproachGarbageCanAndPutToiletPaperRollIntoBin_scene401",
+          "instruction": "walk to the garbage can, then put the toilet-paper roll inside",
+          "trials": 20,
+          "max_steps": 2715,
+          "max_wall_s": null
+        },
+        {
+          "id": 113,
+          "name": "IThorBathroomApproachSinkAndCloseCabinetDoor_scene418",
+          "instruction": "walk to the sink cabinet, then close its door",
+          "trials": 20,
+          "max_steps": 1351,
+          "max_wall_s": null
+        },
+        {
+          "id": 114,
+          "name": "IThorBathroomApproachSinkAndLiftScrubBrush_scene418",
+          "instruction": "walk to the sink, then pick up the scrub brush",
+          "trials": 20,
+          "max_steps": 2352,
+          "max_wall_s": null
+        },
+        {
+          "id": 115,
+          "name": "IThorBathroomApproachSinkAndOpenCabinetDoor_scene418",
+          "instruction": "walk to the sink cabinet, then open its door halfway",
+          "trials": 20,
+          "max_steps": 1828,
+          "max_wall_s": null
+        },
+        {
+          "id": 116,
+          "name": "IThorBathroomApproachToiletAndOpenToiletLidThenLiftScrubBrush_scene401",
+          "instruction": "walk to the toilet, open its lid, then pick up the scrub brush",
+          "trials": 20,
+          "max_steps": 5756,
+          "max_wall_s": null
+        },
+        {
+          "id": 117,
+          "name": "IThorBathroomCloseThenOpenLowerDrawer_scene415",
+          "instruction": "close the lower bathroom drawer, then open it",
+          "trials": 20,
+          "max_steps": 1069,
+          "max_wall_s": null
+        },
+        {
+          "id": 118,
+          "name": "IThorBathroomCloseToiletLidThenApproachSinkAndLiftSoapBottle_scene401",
+          "instruction": "close the toilet lid, walk to the sink, then pick up the soap bottle",
+          "trials": 20,
+          "max_steps": 4170,
+          "max_wall_s": null
+        },
+        {
+          "id": 119,
+          "name": "IThorBathroomNavigateToBathingAreaAndStandSoapBottleUprightThenPutSpongeInBathtub_scene401",
+          "instruction": "walk to the bathtub, stand the soap bottle upright, then put the sponge in the bathtub",
+          "trials": 20,
+          "max_steps": 4729,
+          "max_wall_s": null
+        },
+        {
+          "id": 120,
+          "name": "IThorBathroomOpenUpperDrawerThenLiftToiletPaperRollAndCloseUpperDrawer_scene415",
+          "instruction": "open the second drawer from the top, take out the toilet-paper roll, then close that drawer",
+          "trials": 20,
+          "max_steps": 2122,
+          "max_wall_s": null
+        },
+        {
+          "id": 121,
+          "name": "IThorBathroomSoapToLowerShelfThenStandSoapBottleUprightAndPutSpongeInBathtub_scene401",
+          "instruction": "put the bar of soap on the lowest shelf, stand the soap bottle upright, then put the sponge in the bathtub",
+          "trials": 20,
+          "max_steps": 5922,
+          "max_wall_s": null
+        },
+        {
+          "id": 122,
+          "name": "IThorBedroomApproachDeskAndCloseLaptop_scene329",
+          "instruction": "walk to the desk and close the laptop",
+          "trials": 20,
+          "max_steps": 1884,
+          "max_wall_s": null
+        },
+        {
+          "id": 123,
+          "name": "IThorBedroomApproachDeskAndPutCanInBasket_scene329",
+          "instruction": "walk to the desk and put the can in the basket",
+          "trials": 20,
+          "max_steps": 1587,
+          "max_wall_s": null
+        },
+        {
+          "id": 124,
+          "name": "IThorBedroomApproachDeskAndPutCanThenBoxedFoodInBasket_scene329",
+          "instruction": "Approach the desk, put the can in the basket, then put the boxed food in the same basket.",
+          "trials": 20,
+          "max_steps": 2356,
+          "max_wall_s": null
+        },
+        {
+          "id": 125,
+          "name": "IThorBedroomApproachDeskAndPutMugInBasketThenCloseLaptop_scene329",
+          "instruction": "Approach the desk, put the mug in the basket, then close the laptop.",
+          "trials": 20,
+          "max_steps": 2170,
+          "max_wall_s": null
+        },
+        {
+          "id": 126,
+          "name": "IThorBedroomApproachStorageAndCloseBoxFlap_scene329",
+          "instruction": "walk to the cardboard box on the floor and close its flap",
+          "trials": 20,
+          "max_steps": 1103,
+          "max_wall_s": null
+        },
+        {
+          "id": 127,
+          "name": "IThorBedroomApproachStorageAndCloseHamperLidThenApproachDesk_scene306",
+          "instruction": "approach the laundry hamper, close its lid, then walk over to the desk, keeping the lid closed",
+          "trials": 20,
+          "max_steps": 2940,
+          "max_wall_s": null
+        },
+        {
+          "id": 128,
+          "name": "IThorBedroomApproachStorageAndOpenSafeDoor_scene302",
+          "instruction": "walk to the safe and open its door",
+          "trials": 20,
+          "max_steps": 902,
+          "max_wall_s": null
+        },
+        {
+          "id": 129,
+          "name": "IThorBedroomCloseLaptopThenApproachBedAndCloseTopDrawer_scene329",
+          "instruction": "close the laptop, approach the bed, then close the top bedside drawer",
+          "trials": 20,
+          "max_steps": 2417,
+          "max_wall_s": null
+        },
+        {
+          "id": 130,
+          "name": "IThorBedroomOpenThenCloseBoxFlap_scene329",
+          "instruction": "open the box flap, then close it",
+          "trials": 20,
+          "max_steps": 1019,
+          "max_wall_s": null
+        },
+        {
+          "id": 131,
+          "name": "IThorBedroomOpenThenCloseHamperLid_scene306",
+          "instruction": "open the laundry hamper lid, then close it",
+          "trials": 20,
+          "max_steps": 713,
+          "max_wall_s": null
+        },
+        {
+          "id": 132,
+          "name": "IThorKitchenAppleBananaPlateSwap_scene13",
+          "instruction": "pick the apple from the plate, put the apple on the table, and put the banana on the plate",
+          "trials": 20,
+          "max_steps": 922,
+          "max_wall_s": null
+        },
+        {
+          "id": 133,
+          "name": "IThorKitchenAppleCabinetPnP_scene13",
+          "instruction": "take the apple from the table, put it inside the open cabinet, then close the cabinet",
+          "trials": 20,
+          "max_steps": 1047,
+          "max_wall_s": null
+        },
+        {
+          "id": 134,
+          "name": "IThorKitchenApproachCabinetAndOpenClose_scene13",
+          "instruction": "walk to the cabinet, open its door, then close the same door",
+          "trials": 20,
+          "max_steps": 1787,
+          "max_wall_s": null
+        },
+        {
+          "id": 135,
+          "name": "IThorKitchenApproachOpenFridge_scene13",
+          "instruction": "walk to the fridge from far away and open the fridge door",
+          "trials": 20,
+          "max_steps": 576,
+          "max_wall_s": null
+        },
+        {
+          "id": 136,
+          "name": "IThorKitchenApproachSinkAndPutBowl_scene13",
+          "instruction": "walk to the sink and put the bowl into the sink",
+          "trials": 20,
+          "max_steps": 1082,
+          "max_wall_s": null
+        },
+        {
+          "id": 137,
+          "name": "IThorKitchenApproachTableAndLiftApple_scene13",
+          "instruction": "walk to the table, then lift the apple",
+          "trials": 20,
+          "max_steps": 1308,
+          "max_wall_s": null
+        },
+        {
+          "id": 138,
+          "name": "IThorKitchenCloseThenOpenLowMicrowave_scene13",
+          "instruction": "crouch down, close the microwave on the low table, then open its door",
+          "trials": 20,
+          "max_steps": 1031,
+          "max_wall_s": null
+        },
+        {
+          "id": 139,
+          "name": "IThorKitchenDrawerPnP_scene13",
+          "instruction": "open the drawer in front of you, put the apple inside, then close the drawer",
+          "trials": 20,
+          "max_steps": 1060,
+          "max_wall_s": null
+        },
+        {
+          "id": 140,
+          "name": "IThorKitchenOpenDrawerAndTurnAppleToTrash_scene13",
+          "instruction": "open the drawer, take out the apple, turn around in place, and drop the apple into the trash can behind you",
+          "trials": 20,
+          "max_steps": 1219,
+          "max_wall_s": null
+        },
+        {
+          "id": 141,
+          "name": "IThorLivingRoomApproachTableAndLiftDumbbell_scene207",
+          "instruction": "walk to the table, then lift the dumbbell by 30 cm",
+          "trials": 20,
+          "max_steps": 1449,
+          "max_wall_s": null
+        },
+        {
+          "id": 142,
+          "name": "IThorLivingRoomApproachTableAndLiftStatue_scene209",
+          "instruction": "walk to the table, then lift the statue by 30 cm",
+          "trials": 20,
+          "max_steps": 2497,
+          "max_wall_s": null
+        },
+        {
+          "id": 143,
+          "name": "IThorLivingRoomApproachTableAndPutBookInBasket_scene207",
+          "instruction": "walk to the table, then put the book into the basket on the table",
+          "trials": 20,
+          "max_steps": 1776,
+          "max_wall_s": null
+        },
+        {
+          "id": 144,
+          "name": "IThorLivingRoomApproachTableAndPutRemoteInBasket_scene207",
+          "instruction": "walk to the table, then put the remote control into the basket on the table",
+          "trials": 20,
+          "max_steps": 1821,
+          "max_wall_s": null
+        },
+        {
+          "id": 145,
+          "name": "IThorLivingRoomDumbbellToSofa_scene209",
+          "instruction": "pick up the dumbbell and place it on the sofa",
+          "trials": 20,
+          "max_steps": 847,
+          "max_wall_s": null
+        },
+        {
+          "id": 146,
+          "name": "IThorLivingRoomLowDrawerPnP_scene209",
+          "instruction": "pick up the apple from the top of the dresser, open its lower-left drawer, put the apple inside, and close the drawer",
+          "trials": 20,
+          "max_steps": 1902,
+          "max_wall_s": null
+        },
+        {
+          "id": 147,
+          "name": "IThorLivingRoomPackCandleStatueIntoBasket_scene209",
+          "instruction": "put the candle and statue into the basket",
+          "trials": 20,
+          "max_steps": 1082,
+          "max_wall_s": null
+        },
+        {
+          "id": 148,
+          "name": "IThorLivingRoomWalkAndCloseDrawer_scene209",
+          "instruction": "walk to the drawer and close it",
+          "trials": 20,
+          "max_steps": 1363,
+          "max_wall_s": null
+        },
+        {
+          "id": 149,
+          "name": "IThorLivingRoomWalkAndOpenCloseDrawer_scene209",
+          "instruction": "walk to the drawer, open it to at least 80%, then close it to at most 20%",
+          "trials": 20,
+          "max_steps": 1886,
+          "max_wall_s": null
+        },
+        {
+          "id": 150,
+          "name": "IThorLivingRoomWalkAndOpenLowDrawer_scene209",
+          "instruction": "walk to the lower-left drawer of the dresser, then crouch down and open it",
+          "trials": 20,
+          "max_steps": 4861,
+          "max_wall_s": null
+        },
+        {
+          "id": 151,
+          "name": "IThorLivingRoomWalkToTableAndPutCanInBasket_scene209",
+          "instruction": "walk to the table, then put the can into the basket",
+          "trials": 20,
+          "max_steps": 1941,
+          "max_wall_s": null
+        },
+        {
+          "id": 152,
+          "name": "HolodeckApproachDeskThenCloseDrawer_scene117",
+          "instruction": "walk to the desk, then close the specified dresser drawer",
+          "trials": 10,
+          "max_steps": 1418,
+          "max_wall_s": null
+        },
+        {
+          "id": 153,
+          "name": "HolodeckApproachDeskThenCloseLaptopThenApproachTrashCan_scene117",
+          "instruction": "walk to the desk, close the laptop, then walk to the trash can",
+          "trials": 10,
+          "max_steps": 3362,
+          "max_wall_s": null
+        },
+        {
+          "id": 154,
+          "name": "HolodeckApproachDeskThenIceCubeInGlass_scene117",
+          "instruction": "walk to the desk, then put the ice cube into the glass cup",
+          "trials": 10,
+          "max_steps": 1583,
+          "max_wall_s": null
+        },
+        {
+          "id": 155,
+          "name": "HolodeckApproachDeskThenMoveCupToCenter_scene117",
+          "instruction": "walk to the desk, then move the glass cup to the center",
+          "trials": 10,
+          "max_steps": 1165,
+          "max_wall_s": null
+        },
+        {
+          "id": 156,
+          "name": "HolodeckApproachDeskThenOpenLaptop_scene117",
+          "instruction": "walk to the desk, then open the laptop",
+          "trials": 10,
+          "max_steps": 2096,
+          "max_wall_s": null
+        },
+        {
+          "id": 157,
+          "name": "HolodeckApproachDeskThenPickCup_scene117",
+          "instruction": "walk to the desk, then pick up the glass cup",
+          "trials": 10,
+          "max_steps": 1097,
+          "max_wall_s": null
+        },
+        {
+          "id": 158,
+          "name": "HolodeckApproachTrashCanThenApproachDeskThenPullChair_scene117",
+          "instruction": "walk to the trash can, walk to the desk, then pull the chair out",
+          "trials": 10,
+          "max_steps": 2570,
+          "max_wall_s": null
+        },
+        {
+          "id": 159,
+          "name": "HolodeckApproachTrashCanThenThrowBottle_scene117",
+          "instruction": "walk to the trash can, then throw the empty bottle from the side table into it",
+          "trials": 10,
+          "max_steps": 1847,
+          "max_wall_s": null
+        },
+        {
+          "id": 160,
+          "name": "HolodeckApproachWindowThenPickBox_scene117",
+          "instruction": "walk to the rightmost window, then pick up the cardboard box from the floor and lift it",
+          "trials": 10,
+          "max_steps": 1538,
+          "max_wall_s": null
+        },
+        {
+          "id": 161,
+          "name": "HolodeckCloseLaptopThenApproachTrashCanThenPickBox_scene117",
+          "instruction": "close the laptop, walk to the trash can, then pick up the cardboard box and lift it",
+          "trials": 10,
+          "max_steps": 2571,
+          "max_wall_s": null
+        },
+        {
+          "id": 162,
+          "name": "HolodeckIceCubeThenApproachWindowThenPickBox_scene117",
+          "instruction": "put the ice cube in the cup, walk to the rightmost window, then pick up the cardboard box from the floor",
+          "trials": 10,
+          "max_steps": 3288,
+          "max_wall_s": null
+        },
+        {
+          "id": 163,
+          "name": "HolodeckOpenDrawerThenTakeTissueBox_scene117",
+          "instruction": "open the dresser drawer, then take out the tissue box",
+          "trials": 10,
+          "max_steps": 1658,
+          "max_wall_s": null
+        },
+        {
+          "id": 164,
+          "name": "HolodeckPullChairThenApproachTrashCanThenPickBox_scene117",
+          "instruction": "pull the chair out from under the desk, walk to the trash can, then pick up and lift the cardboard box",
+          "trials": 10,
+          "max_steps": 4629,
+          "max_wall_s": null
+        },
+        {
+          "id": 165,
+          "name": "HolodeckSugarCubeThenCloseJar_scene117",
+          "instruction": "put the sugar cube into the open jar, then put the lid back on",
+          "trials": 10,
+          "max_steps": 2636,
+          "max_wall_s": null
+        },
+        {
+          "id": 166,
+          "name": "IThorBathroomApproachSinkAndLiftSoapBottle_scene418",
+          "instruction": "walk to the sink, then pick up the soap bottle",
+          "trials": 10,
+          "max_steps": 2541,
+          "max_wall_s": null
+        },
+        {
+          "id": 167,
+          "name": "IThorBathroomApproachSinkAndLiftSprayBottle_scene418",
+          "instruction": "walk to the sink, then pick up the spray bottle",
+          "trials": 10,
+          "max_steps": 2416,
+          "max_wall_s": null
+        },
+        {
+          "id": 168,
+          "name": "IThorBathroomApproachSinkAndLiftToiletPaperRoll_scene418",
+          "instruction": "walk to the sink, then pick up the toilet-paper roll",
+          "trials": 10,
+          "max_steps": 2405,
+          "max_wall_s": null
+        },
+        {
+          "id": 169,
+          "name": "IThorBathroomApproachToiletAndCloseToiletLid_scene401",
+          "instruction": "walk to the toilet, then close the toilet lid",
+          "trials": 10,
+          "max_steps": 2082,
+          "max_wall_s": null
+        },
+        {
+          "id": 170,
+          "name": "IThorBathroomApproachToiletAndOpenToiletLid_scene401",
+          "instruction": "walk to the toilet, then open the toilet lid",
+          "trials": 10,
+          "max_steps": 2091,
+          "max_wall_s": null
+        },
+        {
+          "id": 171,
+          "name": "IThorBathroomCloseThenOpenCabinetDoor_scene418",
+          "instruction": "close the bathroom cabinet door, then open it",
+          "trials": 10,
+          "max_steps": 1087,
+          "max_wall_s": null
+        },
+        {
+          "id": 172,
+          "name": "IThorBathroomCloseThenOpenShowerDoor_scene418",
+          "instruction": "close the shower door, then open it",
+          "trials": 10,
+          "max_steps": 1448,
+          "max_wall_s": null
+        },
+        {
+          "id": 173,
+          "name": "IThorBathroomCloseThenOpenToiletLid_scene401",
+          "instruction": "close the toilet lid, then open it",
+          "trials": 10,
+          "max_steps": 1053,
+          "max_wall_s": null
+        },
+        {
+          "id": 174,
+          "name": "IThorBathroomNavigateToBathingAreaAndCloseShowerDoor_scene418",
+          "instruction": "walk to the shower, then close the shower door",
+          "trials": 10,
+          "max_steps": 1098,
+          "max_wall_s": null
+        },
+        {
+          "id": 175,
+          "name": "IThorBathroomNavigateToBathingAreaAndLiftSoapBottle_scene401",
+          "instruction": "walk to the bathtub, then pick up the soap bottle",
+          "trials": 10,
+          "max_steps": 2546,
+          "max_wall_s": null
+        },
+        {
+          "id": 176,
+          "name": "IThorBathroomNavigateToBathingAreaAndOpenShowerDoor_scene418",
+          "instruction": "walk to the shower, then open the shower door",
+          "trials": 10,
+          "max_steps": 2947,
+          "max_wall_s": null
+        },
+        {
+          "id": 177,
+          "name": "IThorBathroomNavigateToBathingAreaAndPutSpongeInBathtub_scene401",
+          "instruction": "walk to the bathtub, then put the sponge in it",
+          "trials": 10,
+          "max_steps": 1990,
+          "max_wall_s": null
+        },
+        {
+          "id": 178,
+          "name": "IThorBathroomNavigateToBathingAreaAndStandSoapBottleUpright_scene401",
+          "instruction": "walk to the bathtub, then stand the soap bottle upright",
+          "trials": 10,
+          "max_steps": 2703,
+          "max_wall_s": null
+        },
+        {
+          "id": 179,
+          "name": "IThorBathroomOpenThenCloseCabinetDoor_scene418",
+          "instruction": "open the bathroom cabinet door, then close it",
+          "trials": 10,
+          "max_steps": 1003,
+          "max_wall_s": null
+        },
+        {
+          "id": 180,
+          "name": "IThorBathroomOpenThenCloseLowerDrawer_scene415",
+          "instruction": "open the lower bathroom drawer, then close it",
+          "trials": 10,
+          "max_steps": 979,
+          "max_wall_s": null
+        },
+        {
+          "id": 181,
+          "name": "IThorBathroomOpenThenCloseShowerDoor_scene418",
+          "instruction": "open the shower door, then close it",
+          "trials": 10,
+          "max_steps": 2986,
+          "max_wall_s": null
+        },
+        {
+          "id": 182,
+          "name": "IThorBathroomOpenThenCloseToiletLid_scene401",
+          "instruction": "open the toilet lid, then close it",
+          "trials": 10,
+          "max_steps": 1101,
+          "max_wall_s": null
+        },
+        {
+          "id": 183,
+          "name": "IThorBedroomApproachDeskAndCloseLaptopThenApproachBed_scene329",
+          "instruction": "approach the desk, close the laptop, then approach the bed",
+          "trials": 10,
+          "max_steps": 2847,
+          "max_wall_s": null
+        },
+        {
+          "id": 184,
+          "name": "IThorBedroomApproachDeskAndLiftBasket_scene329",
+          "instruction": "walk to the desk and lift the basket",
+          "trials": 10,
+          "max_steps": 1402,
+          "max_wall_s": null
+        },
+        {
+          "id": 185,
+          "name": "IThorBedroomApproachDeskAndOpenLaptop_scene329",
+          "instruction": "walk to the desk and open the laptop",
+          "trials": 10,
+          "max_steps": 2196,
+          "max_wall_s": null
+        },
+        {
+          "id": 186,
+          "name": "IThorBedroomApproachDeskAndPutBoxedFoodInBasket_scene329",
+          "instruction": "walk to the desk and put the boxed food in the basket",
+          "trials": 10,
+          "max_steps": 1478,
+          "max_wall_s": null
+        },
+        {
+          "id": 187,
+          "name": "IThorBedroomApproachDeskAndPutMugInBasket_scene329",
+          "instruction": "walk to the desk and put the mug in the basket",
+          "trials": 10,
+          "max_steps": 1543,
+          "max_wall_s": null
+        },
+        {
+          "id": 188,
+          "name": "IThorBedroomApproachStorageAndCloseHamperLid_scene306",
+          "instruction": "walk to the laundry hamper and close its lid",
+          "trials": 10,
+          "max_steps": 1814,
+          "max_wall_s": null
+        },
+        {
+          "id": 189,
+          "name": "IThorBedroomApproachStorageAndCloseSafeDoor_scene302",
+          "instruction": "walk to the safe and close its door",
+          "trials": 10,
+          "max_steps": 1029,
+          "max_wall_s": null
+        },
+        {
+          "id": 190,
+          "name": "IThorBedroomApproachStorageAndOpenBoxFlap_scene329",
+          "instruction": "walk to the cardboard box on the floor and open its flap",
+          "trials": 10,
+          "max_steps": 1165,
+          "max_wall_s": null
+        },
+        {
+          "id": 191,
+          "name": "IThorBedroomApproachStorageAndOpenHamperLid_scene306",
+          "instruction": "walk to the laundry hamper and open its lid",
+          "trials": 10,
+          "max_steps": 1765,
+          "max_wall_s": null
+        },
+        {
+          "id": 192,
+          "name": "IThorBedroomOpenThenCloseDrawer_scene329",
+          "instruction": "open the drawer, then close it",
+          "trials": 10,
+          "max_steps": 895,
+          "max_wall_s": null
+        },
+        {
+          "id": 193,
+          "name": "IThorBedroomOpenThenCloseLaptop_scene329",
+          "instruction": "open the laptop, then close it",
+          "trials": 10,
+          "max_steps": 850,
+          "max_wall_s": null
+        },
+        {
+          "id": 194,
+          "name": "IThorBedroomOpenThenCloseTopDrawer_scene329",
+          "instruction": "open the top drawer, then close it",
+          "trials": 10,
+          "max_steps": 1109,
+          "max_wall_s": null
+        },
+        {
+          "id": 195,
+          "name": "IThorBedroomPutCanThenBoxedFoodThenMugInBasket_scene329",
+          "instruction": "Put the can, then the boxed food, then the mug in the same larger basket. Stable stacking is allowed.",
+          "trials": 10,
+          "max_steps": 1315,
+          "max_wall_s": null
+        },
+        {
+          "id": 196,
+          "name": "IThorKitchenApproachCabinetAndClose_scene13",
+          "instruction": "walk to the cabinet and close it",
+          "trials": 10,
+          "max_steps": 868,
+          "max_wall_s": null
+        },
+        {
+          "id": 197,
+          "name": "IThorKitchenApproachCabinetAndOpen_scene13",
+          "instruction": "walk to the cabinet and open it",
+          "trials": 10,
+          "max_steps": 1146,
+          "max_wall_s": null
+        },
+        {
+          "id": 198,
+          "name": "IThorKitchenApproachDrawerAndClose_scene13",
+          "instruction": "walk to the drawer and close it",
+          "trials": 10,
+          "max_steps": 762,
+          "max_wall_s": null
+        },
+        {
+          "id": 199,
+          "name": "IThorKitchenApproachDrawerAndOpenClose_scene13",
+          "instruction": "walk to the drawer, open it, then close the same drawer",
+          "trials": 10,
+          "max_steps": 1712,
+          "max_wall_s": null
+        },
+        {
+          "id": 200,
+          "name": "IThorKitchenApproachDrawerAndOpen_scene13",
+          "instruction": "walk to the drawer and open it",
+          "trials": 10,
+          "max_steps": 1105,
+          "max_wall_s": null
+        },
+        {
+          "id": 201,
+          "name": "IThorKitchenApproachOpenOven_scene13",
+          "instruction": "walk to the oven from far away and open the oven door",
+          "trials": 10,
+          "max_steps": 1341,
+          "max_wall_s": null
+        },
+        {
+          "id": 202,
+          "name": "IThorKitchenApproachSinkAndPutCup_scene13",
+          "instruction": "walk to the sink and put the cup into the sink",
+          "trials": 10,
+          "max_steps": 949,
+          "max_wall_s": null
+        },
+        {
+          "id": 203,
+          "name": "IThorKitchenApproachStoveAndPutPan_scene13",
+          "instruction": "walk to the stove and put the pan on the stove",
+          "trials": 10,
+          "max_steps": 1268,
+          "max_wall_s": null
+        },
+        {
+          "id": 204,
+          "name": "IThorKitchenApproachTableAndLiftBowl_scene13",
+          "instruction": "walk to the table, then lift the bowl",
+          "trials": 10,
+          "max_steps": 1414,
+          "max_wall_s": null
+        },
+        {
+          "id": 205,
+          "name": "IThorKitchenApproachTableAndLiftSaltShaker_scene13",
+          "instruction": "walk to the table, then lift the salt shaker",
+          "trials": 10,
+          "max_steps": 1281,
+          "max_wall_s": null
+        },
+        {
+          "id": 206,
+          "name": "IThorKitchenApproachTableAndPutAppleOnPlate_scene13",
+          "instruction": "walk to the table, then put the apple on the plate",
+          "trials": 10,
+          "max_steps": 1295,
+          "max_wall_s": null
+        },
+        {
+          "id": 207,
+          "name": "IThorKitchenApproachTableAndPutBreadOnPlate_scene13",
+          "instruction": "walk to the table, then put the bread on the plate",
+          "trials": 10,
+          "max_steps": 1354,
+          "max_wall_s": null
+        },
+        {
+          "id": 208,
+          "name": "IThorKitchenApproachTableAndPutCheeseOnPlate_scene13",
+          "instruction": "walk to the table, then put the cheese on the plate",
+          "trials": 10,
+          "max_steps": 1322,
+          "max_wall_s": null
+        },
+        {
+          "id": 209,
+          "name": "IThorKitchenApproachTableAndPutMugOnPlate_scene13",
+          "instruction": "walk to the table, then put the mug on the plate",
+          "trials": 10,
+          "max_steps": 1377,
+          "max_wall_s": null
+        },
+        {
+          "id": 210,
+          "name": "IThorKitchenApproachTableAndStandCannedDrinkUpright_scene13",
+          "instruction": "walk to the table and stand the canned drink upright",
+          "trials": 10,
+          "max_steps": 2736,
+          "max_wall_s": null
+        },
+        {
+          "id": 211,
+          "name": "IThorKitchenBananaBasketToTable_scene13",
+          "instruction": "pick up the handled basket with the banana in it, carry it to the closest desk, and put the basket down while keeping the banana inside",
+          "trials": 10,
+          "max_steps": 875,
+          "max_wall_s": null
+        },
+        {
+          "id": 212,
+          "name": "IThorKitchenCoffeeDrinkToTrash_scene13",
+          "instruction": "pick up the coffee drink and throw it into the trash can",
+          "trials": 10,
+          "max_steps": 1560,
+          "max_wall_s": null
+        },
+        {
+          "id": 213,
+          "name": "IThorKitchenFridgeThenDishwasher_scene13",
+          "instruction": "walk to the fridge, then walk to the dishwasher",
+          "trials": 10,
+          "max_steps": 1493,
+          "max_wall_s": null
+        },
+        {
+          "id": 214,
+          "name": "IThorKitchenFridgeThenOven_scene13",
+          "instruction": "walk to the fridge, then walk to the oven",
+          "trials": 10,
+          "max_steps": 1149,
+          "max_wall_s": null
+        },
+        {
+          "id": 215,
+          "name": "IThorKitchenOpenCloseLowMicrowave_scene13",
+          "instruction": "crouch down, open the microwave on the low table, and close its door",
+          "trials": 10,
+          "max_steps": 1004,
+          "max_wall_s": null
+        },
+        {
+          "id": 216,
+          "name": "IThorKitchenOpenDrawerTakeApple_scene13",
+          "instruction": "open the drawer, take out the apple, and place it on the table",
+          "trials": 10,
+          "max_steps": 1247,
+          "max_wall_s": null
+        },
+        {
+          "id": 217,
+          "name": "IThorKitchenOvenThenFridge_scene13",
+          "instruction": "walk to the oven, then walk to the fridge",
+          "trials": 10,
+          "max_steps": 1251,
+          "max_wall_s": null
+        },
+        {
+          "id": 218,
+          "name": "IThorKitchenPackProduceIntoBox_scene13",
+          "instruction": "put the apple and banana into the box",
+          "trials": 10,
+          "max_steps": 1098,
+          "max_wall_s": null
+        },
+        {
+          "id": 219,
+          "name": "IThorKitchenPickAppleAndTurnToTrash_scene13",
+          "instruction": "pick up the apple from the table, turn around in place, and drop the apple into the trash can behind you",
+          "trials": 10,
+          "max_steps": 681,
+          "max_wall_s": null
+        },
+        {
+          "id": 220,
+          "name": "IThorLivingRoomApproachTableAndLiftWateringCan_scene207",
+          "instruction": "walk to the table, then lift the watering can by 30 cm",
+          "trials": 10,
+          "max_steps": 1655,
+          "max_wall_s": null
+        },
+        {
+          "id": 221,
+          "name": "IThorLivingRoomApproachTableAndPutCandleInBasket_scene207",
+          "instruction": "walk to the table, then put the candle into the basket on the table",
+          "trials": 10,
+          "max_steps": 1584,
+          "max_wall_s": null
+        },
+        {
+          "id": 222,
+          "name": "IThorLivingRoomApproachTableAndPutTissueBoxInBasket_scene207",
+          "instruction": "walk to the table, then put the tissue box into the basket on the table",
+          "trials": 10,
+          "max_steps": 2087,
+          "max_wall_s": null
+        },
+        {
+          "id": 223,
+          "name": "IThorLivingRoomBasketToSofa_scene209",
+          "instruction": "pick up the basket and place it on the sofa",
+          "trials": 10,
+          "max_steps": 829,
+          "max_wall_s": null
+        },
+        {
+          "id": 224,
+          "name": "IThorLivingRoomCoffeeDrinkToBin_scene209",
+          "instruction": "pick up the coffee drink, approach the bin, and throw it into the bin",
+          "trials": 10,
+          "max_steps": 1108,
+          "max_wall_s": null
+        },
+        {
+          "id": 225,
+          "name": "IThorLivingRoomRemoteToBin_scene209",
+          "instruction": "pick up the remote and put it into the bin beside you",
+          "trials": 10,
+          "max_steps": 804,
+          "max_wall_s": null
+        },
+        {
+          "id": 226,
+          "name": "IThorLivingRoomStatueToSofa_scene209",
+          "instruction": "pick up the statue and place it on the sofa",
+          "trials": 10,
+          "max_steps": 757,
+          "max_wall_s": null
+        },
+        {
+          "id": 227,
+          "name": "IThorLivingRoomWalkAndCloseLowDrawer_scene209",
+          "instruction": "walk to the lower-left drawer of the dresser, then crouch down and close it",
+          "trials": 10,
+          "max_steps": 1430,
+          "max_wall_s": null
+        },
+        {
+          "id": 228,
+          "name": "IThorLivingRoomWalkAndOpenDrawer_scene209",
+          "instruction": "walk to the drawer and open it",
+          "trials": 10,
+          "max_steps": 1904,
+          "max_wall_s": null
+        },
+        {
+          "id": 229,
+          "name": "HolodeckRemoveFolderFromShelfToDesk_scene1018",
+          "instruction": "remove the folder from the shelf, then place it on the desk",
+          "trials": 10,
+          "max_steps": 686,
+          "max_wall_s": null
+        },
+        {
+          "id": 230,
+          "name": "IThorBathroomNavigateToBathingAreaAndLiftScrubBrush_scene407",
+          "instruction": "walk to the bathing area, then pick up the scrub brush",
+          "trials": 10,
+          "max_steps": 1315,
+          "max_wall_s": null
+        },
+        {
+          "id": 231,
+          "name": "IThorBedroomApproachStorageAndCloseDrawer_scene323",
+          "instruction": "walk to the dresser and close its drawer",
+          "trials": 10,
+          "max_steps": 1913,
+          "max_wall_s": null
+        },
+        {
+          "id": 232,
+          "name": "IThorBedroomApproachStorageAndOpenDrawer_scene323",
+          "instruction": "walk to the dresser and open its drawer",
+          "trials": 10,
+          "max_steps": 1949,
+          "max_wall_s": null
+        },
+        {
+          "id": 233,
+          "name": "IThorBedroomOpenThenCloseSafeDoor_scene323",
+          "instruction": "open the safe door, then close it",
+          "trials": 10,
+          "max_steps": 913,
+          "max_wall_s": null
+        }
+      ],
+      "trials": 10,
+      "one_episode": [
+        "--tasks",
+        "{task}",
+        "--trials",
+        "1",
+        "--first-trial",
+        "{trial}"
+      ],
+      "ready": {
+        "ok": false,
+        "reason": "locomanilab-root: export LOCOMANILAB_ROOT=<the LocoManiLab checkout, with the SONIC v1_1 weights in external/g1_backend/checkpoints>; see docs/benchmarks/locomanilab.md#environment",
+        "env": "hibench-locomanilab",
+        "prefix": "/opt/conda/envs/hibench-locomanilab",
+        "python": "/opt/conda/envs/hibench-locomanilab/bin/python",
+        "missing": [
+          "locomanilab-root"
+        ]
+      }
+    }
+  ]
+}
