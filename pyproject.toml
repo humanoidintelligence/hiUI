@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "hiui"
-version = "0.0.9"
+version = "0.0.10"
 description = "The interface for the hiAgent framework."
 readme = "README.md"
 license = {text = "Apache-2.0"}
@@ -33,6 +33,7 @@ dependencies = [
     "fastapi>=0.110",
     "uvicorn>=0.29",
     "numpy",
+    "pyyaml>=6.0",
 ]
 
 [project.urls]
@@ -53,7 +54,7 @@ hiui = "hiui.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-hiui = ["web/*", "web/**/*"]
+hiui = ["web/*", "web/**/*", "presets.yaml"]
 
 [tool.ruff]
 line-length = 100

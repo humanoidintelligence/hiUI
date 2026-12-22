@@ -4,6 +4,31 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。0.1.0 之前任何版本都可能有不兼容的改动，
 这类改动列在"移除"或"变更"下，并标 **不兼容**。
 
+## [0.0.10] - 2026-12-22
+
+首页的面板按机器人报的东西生成，hiUI 按配置做的选择挪进了预设文件。要 hiRobot 0.0.18；有 hiRobot 0.0.20 的关节分组、相机位置和
+`quadruped` 类型时会读。
+
+### 新增
+
+- 首页大画面说明文字里的"面板"按钮：显示或隐藏每个面板（相机、深度、力和触觉、读数），选打开页面时显示哪个画面，按配置存在浏览器里。
+  隐藏的面板在同一个菜单里打开。
+- 读数面板：机器人在 `Observation.extra` 里报的数字（IMU 角速度等），每个一行，带数值和一小段曲线；新传感器不用改 hiUI。
+- 机器人声明了时（hiRobot `Joint.group`、`Camera.role`），`GET /api/session` 给出每个关节的 `group` 和 `cameras_info`
+  （`[{name, role}]`）。关节卡片先按 `group` 分组，没有才按名字猜；小图把头部、场景、手腕相机排在前面；agent 模式先显示头部相机，
+  没有就显示场景相机。
+- 类型是 `quadruped` 的机器人列在"机器狗"下；四足的 hiBench 回合在 agent 面板里有横移按钮。
+
+- 预设：hiUI 按配置做的选择（选择页精选哪些配置和顺序、默认运控、机器人图标、概览为某个配置隐藏的面板、评测区"精选"的套件）
+  写在包里的 `presets.yaml`；`HIUI_PRESETS=<文件>` 把自己的文件合并上去。见配置文档的"预设"。`GET /api/configs`
+  给出每个配置的 `glyph` 和 `ui`，`GET /api/session` 给出 `ui`，`GET /api/bench/catalog` 给出 `featured`。
+
+### 变更
+
+- 精选配置仍然默认隐藏深度和力和触觉，现在可以在"面板"菜单里打开。
+- 一个评测回合在跑时开始另一个，会先问要不要结束它，再开新的；以前直接拒绝（忙）。
+- `pyyaml` 成为直接依赖（以前随 hiRobot 装上）。
+
 ## [0.0.9] - 2026-12-21
 
 agent 模式：给模型操作仿真机器人或 hiBench 回合的面板和 MCP 工具；评测区和 Bench 页能启动 hiBench 评测。要 hiRobot 0.0.18。
@@ -219,6 +244,7 @@ RGB-D 相机的深度图，以及 hiRobot 新增的 Pollen Robotics 机器人。
   之后的账号等管理员批准。可以放在隧道或反向代理后面用。
 - 中英文界面，浅色和深色主题，手机布局。
 
+[0.0.10]: https://github.com/humanoidintelligence/hiUI/compare/v0.0.9...v0.0.10
 [0.0.9]: https://github.com/humanoidintelligence/hiUI/compare/v0.0.8...v0.0.9
 [0.0.8]: https://github.com/humanoidintelligence/hiUI/compare/v0.0.7...v0.0.8
 [0.0.7]: https://github.com/humanoidintelligence/hiUI/compare/v0.0.6...v0.0.7

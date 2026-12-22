@@ -458,11 +458,14 @@ class BenchAgentRunner:
         if "send_actions" not in ep.tools or "base_velocity" not in modes:
             return []
         buttons = []
-        # Sideways only for a humanoid with joints (it walks sideways); a wheeled base refuses
+        # Sideways only for a legged robot with joints (it walks sideways); a wheeled base refuses
         # it. A point agent with no joints (VLN-CE's cylinder) takes forward and turns only.
+        # By kind, not by a lateral speed limit: hiBench's describe has none per axis
+        # (``action_mode_info`` gives one range for all of [vx, vy, wz]). "quadruped" is the kind
+        # a hiRobot body may declare; an older hiRobot calls every floating base "humanoid".
         point = not ep.desc.get("joints")
         sides = (("left", 0, 1), ("right", 0, -1)) \
-            if ep.desc.get("kind") == "humanoid" and not point else ()
+            if ep.desc.get("kind") in ("humanoid", "quadruped") and not point else ()
         for key, dx, dy in (("forward", 1, 0),) + ((("back", -1, 0),) if not point else ()) + sides:
             for m in MOVE_STEPS:
                 buttons.append({"kind": "move", "args": {"dx": dx * m, "dy": dy * m},

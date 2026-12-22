@@ -8,6 +8,7 @@ hiUI 没有配置文件，所有设置都是 `hiui` 的命令行参数或环境�
 
 - [命令行参数](#命令行参数)
 - [环境变量](#环境变量)
+- [预设](#预设)
 - [连接方式](#连接方式)
 - [账号和登录](#账号和登录)
 - [从手机或另一台电脑打开](#从手机或另一台电脑打开)
@@ -45,11 +46,31 @@ hiUI setup code: 1a2b3c4d  (no accounts yet: register the admin with this code)
 | `HIUI_HOME` | hiUI | hiUI 的数据目录，默认 `~/.cache/hiui`。没给 `--users` 时，账号文件是其中的 `users.json`。没设 `HIUI_HOME` 时仍读旧名 `HIAPP_HOME`。 |
 | `HIUI_BENCH_RESULTS` | hiUI | `--bench` 的默认值。 |
 | `HIUI_HIBENCH` | hiUI | 评测页运行的 `hibench` 命令（路径或命令名）。没设时用 `PATH` 上的 `hibench`。 |
+| `HIUI_PRESETS` | hiUI | 自己的预设文件，合并到包里那份上面（[预设](#预设)）。 |
 | `HIUI_BENCH_STOP_S` | hiUI | 从页面停止评测时，SIGINT 和 SIGTERM 之间等的秒数，默认 10。 |
 | `HIAGENT_MCP_TOKEN` | hiAgent | hiAgent 发给 hiUI `/mcp` 的 MCP token（`hiui token issue`，[api.zh-CN.md](api.zh-CN.md#mcp-工具)）。 |
 | `MUJOCO_GL` | MuJoCo | MuJoCo 渲染相机用的 OpenGL 后端。没有显示器的电脑上设成 `egl`（或 `osmesa`）。 |
 | `NUMPY_MADVISE_HUGEPAGE` | numpy | 没设时 `hiui` 启动时设成 `0`，避免保存录制时大页内存整理让控制循环卡顿超过 20 ms。设成 `1` 保留 numpy 的默认行为。 |
 | `PYTHONUNBUFFERED` | Python | hiUI 的输出写到文件或管道时设成 `1`，上面的地址才会马上出现。 |
+
+## 预设
+
+hiUI 按配置做的选择写在包里的 `presets.yaml`（`src/hiui/presets.yaml`，注释里列了每个键）：选择页精选哪些配置、
+什么顺序，精选配置默认连哪个运控，机器人卡片的图标，概览为某个配置隐藏哪些面板（`ui`），评测区"精选"的套件。
+文件里没写的配置按机器人自己报告的能力显示。
+
+要改的话，写一个同样格式的文件，用 `HIUI_PRESETS` 指向它。它合并到包里那份上面：一个配置或机器人的条目按键合并，
+`bench.featured` 整个替换。文件改了 hiUI 会重新读；读不了的文件报错，写明是哪个文件、哪个键。
+
+```yaml
+configs:
+  my_lab_arm: {featured: arm, ui: {hide: [force], main_camera: wrist}}
+  unitree_g1_dex3_mujoco: {default_motion: g1_unitree_loco}
+robots:
+  my-lab-arm: {glyph: "🦾"}
+bench:
+  featured: [robodojo, libero]
+```
 
 ## 连接方式
 

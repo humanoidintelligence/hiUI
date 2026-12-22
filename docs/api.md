@@ -84,6 +84,8 @@ The server has at most one session: one connected robot.
 | `motion` | The ids of its motion controls ([Motion controls](#motion-controls)). |
 | `featured` | The kind of robot this config stands for on the picker (`arm`, `bimanual`, `humanoid`, `toy`, `dog`), or `null`. Featured configs come first. |
 | `default_motion` | The motion control the page connects a featured config with in sim (one of `motion`), or `null`. |
+| `glyph` | The card's icon when [presets](config.md#presets) give the robot one, else `null` (the page picks one by `group`). |
+| `ui` | `{"hide": [panel ids], "main_camera": name}`, both optional: what the overview hides for this config by default ([presets](config.md#presets)). A featured config hides `depth` and `force`. |
 
 A motion control config (`g1_sonic`, `engineai_pm01_loco`, ...) is not a card of its own; it
 is listed under its base robot's `motion`. `POST /api/session` takes it by name.
@@ -93,13 +95,15 @@ is listed under its base robot's `motion`. `POST /api/session` takes it by name.
 | Field | Meaning |
 |---|---|
 | `config`, `config_name`, `mode`, `name`, `kind` | The config built, its picker name, connection mode, robot name, `humanoid` / `arm` / ... |
+| `ui` | The `ui` of `config_name` as in `CONFIG`; a motion control has its base config's. |
 | `motion` | The motion control it runs: an id, `"none"` (joint control of a robot that has motion controls), or `null`. |
 | `floating_base`, `simulated` | Booleans. |
 | `sim_backend`, `sim_error` | In `sim`: `"mujoco"` or `"toy"`, and why it is not MuJoCo. |
 | `control_hz` | The control loop's nominal rate. |
-| `joints` | `[{"name", "limit": [low, high] or null, "slide"}, ...]`, in the order of every joint array. `slide` (true: a sliding joint, in m) is there only when the MuJoCo model says. |
+| `joints` | `[{"name", "limit": [low, high] or null, "slide", "group"}, ...]`, in the order of every joint array. `slide` (true: a sliding joint, in m) is there only when the MuJoCo model says. `group` (the limb: `left_arm`, `waist`, `front_left_leg`, ...) only when the robot declares it (hiRobot `Joint.group`); the Joints card uses it before guessing from names. |
 | `parts` | Part tree: `{path: {"joints", "cameras", "end_effectors", "children"}}`; the root is `"(root)"`. |
 | `cameras`, `cameras_with_frames` | Camera names; those that have given an image so far. |
+| `cameras_info` | `[{"name", "role"}, ...]`, one per camera: `role` (`head`, `wrist`, `chest`, `scene`, `base`, or another string) is hiRobot's `Camera.role`, `null` when the robot does not say. |
 | `depth_cameras`, `cameras_with_depth` | RGB-D cameras (configured with `depth: true`); those that have given a depth image so far. |
 | `end_effectors` | Names. |
 | `action_modes` | Control modes the robot accepts. |
@@ -384,7 +388,7 @@ One episode for the agent panel (the picker's benchmark section):
 
 | Route | Body | Answer |
 |---|---|---|
-| `GET /api/bench/catalog?refresh=false` | | `{"available", "why", "suites": [...]}`, one card per suite (LIBERO, RoboDojo, LocoManiLab), no task lists. |
+| `GET /api/bench/catalog?refresh=false` | | `{"available", "why", "suites": [...], "featured": [suite, ...]}`, one card per suite (LIBERO, RoboDojo, LocoManiLab), no task lists. `featured`: the section's Featured suites in order ([presets](config.md#presets)). |
 | `GET /api/bench/catalog/{suite}?variant=` | | The suite with its tasks: `title`, `robot`, `simulator`, `tasks`, `ready`, `why`, `variants`, `trial_pick`, `panel_note`. 404 for an unknown suite, 400 for an unknown variant. |
 | `POST /api/bench/catalog/start` | `{"suite", "task", "trial": 0, "variant": null}` | Starts one episode with the `hiui_agent` policy on hibench's agent track (RoboDojo also with `-o cartesian=true` when that hibench has it, for the arm buttons; `agent_options` in the suite's answer); answers `{"run", "log"}`. 409 `bench_not_ready` or `bench_task_assets` when the suite or task cannot run here. |
 

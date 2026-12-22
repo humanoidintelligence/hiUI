@@ -118,8 +118,13 @@ def test_configs_feature_one_per_kind(client):
     listed and loads (the dual PiPER and the Go2 come with later hiRobot versions)."""
     from hirobot import available_configs
 
-    from hiui.server import DEFAULT_MOTION, FEATURED, featured_configs
+    from hiui import presets
+    from hiui.server import featured_configs
 
+    p = presets.load()
+    FEATURED = {n: e["featured"] for n, e in p["configs"].items() if e.get("featured")}
+    DEFAULT_MOTION = {n: e["default_motion"] for n, e in p["configs"].items()
+                      if e.get("default_motion")}
     shipped = {n.split("/", 1)[1] for n in available_configs("robots")}
     listed = {c["name"]: c for c in client.get("/api/configs").json()}
     feat = featured_configs(shipped)

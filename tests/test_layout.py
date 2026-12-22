@@ -197,9 +197,11 @@ def test_overview_stage_and_rail():
 def test_overview_shows_an_rgbd_cameras_depth_after_its_colour():
     # An RGB-D camera gives the home page a second source, "depth:<name>", right after its colour
     # one, drawn by the depth stream; on the stage its caption carries the scale and readout.
+    # The order comes from the panel registry (web/panels.js).
     js = _read("app.js")
-    keys = js[js.index("function tileKeys()"):js.index("function buildOvTiles()")]
-    assert "[`cam:${c}`, `depth:${c}`]" in keys
+    order = _read("panels.js")
+    order = order[order.index("// A depth tile goes right after its colour one"):]
+    assert "order.push(`depth:${k.slice(4)}`)" in order
     build = js[js.index("function buildOvTiles()"):js.index("function renderStage()")]
     assert "camView(c, true)" in build and 'ov.depth_of' in build
     stage = js[js.index("function renderStage()"):js.index("function relabelOvTiles()")]
@@ -228,21 +230,19 @@ def test_rail_keeps_its_order_and_marks_the_source_on_the_stage():
 
 
 def test_featured_configs_show_no_depth():
-    # 2026-12-20 user: the featured configs (and their motion controls) show colour only.
+    # 2026-12-20 user: the featured configs (and their motion controls) show colour only, by
+    # default (2026-12-22: the panels menu can turn depth back on).
     js = _read("app.js")
     depth = js[js.index("function depthCams("):js.index("// Under a depth view")]
-    assert "if (featuredSession(s)) return new Set();" in depth
-    feat = js[js.index("function featuredSession("):js.index("function depthCams(")]
-    assert "c.featured" in feat and "c.motion" in feat
+    assert 'if (panelHidden(s).has("depth")) return new Set();' in depth
+    assert "const sessionUi = (s) => (s.ui &&" in js
 
 
 def test_featured_configs_show_no_force_view():
-    # 2026-12-21 user: no force / tactile source for the featured configs either; the rail
-    # and the force view take their sensors from forceSensors, not the session directly.
+    # 2026-12-21 user: no force / tactile source for the featured configs either (by default);
+    # the force view takes its sensors from forceSensors, not the session directly.
     js = _read("app.js")
-    assert "featuredSession(s) ? [] : s.force_sensors" in js
-    keys = js[js.index("function tileKeys("):js.index("function buildOvTiles(")]
-    assert "forceSensors(s).length" in keys and "force_sensors" not in keys
+    assert 'panelHidden(s).has("force") ? [] : allForceSensors(s)' in js
     assert "fv.setSensors(S.session.name, forceSensors(S.session));" in js
 
 
@@ -261,7 +261,8 @@ def test_benchmarks_are_a_section_under_the_robots():
     ids = re.findall(r'\bid="([^"]+)"', html)
     assert len(ids) == len(set(ids)), sorted({i for i in ids if ids.count(i) > 1})
     js = _read("app.js")
-    assert 'const BENCH_FEATURED = ["libero", "robodojo", "locomanilab"];' in js
+    # The Featured suites and their order come from the catalog (presets.yaml, test_presets).
+    assert "(BP.info.featured || []).map(" in js and "BENCH_FEATURED" not in js
     assert '"hiui.bench.filter"' in js and 'if (kindFilter === "benchmark") kindFilter = "featured";' in js
     assert 'kindFilter === "benchmark"' not in js.replace('if (kindFilter === "benchmark")', "")
 
@@ -269,7 +270,8 @@ def test_benchmarks_are_a_section_under_the_robots():
 def test_picker_icons_are_emoji():
     # The robot dog is the dog emoji, the microduck a teddy bear (user 2026-12-21); no drawn SVGs.
     js = _read("app.js")
-    assert 'dog: "🐕"' in js and '"pollen-microduck": "🧸"' in js
+    # The duck's teddy bear is presets.yaml's robots.pollen-microduck.glyph (test_presets).
+    assert 'dog: "🐕"' in js and "c.glyph || KIND_GLYPH[g]" in js
     assert "const glyph = configGlyph(c, g);" in js
     assert "GLYPH_SVG" not in js and "glyph-svg" not in _read("app.css")
 

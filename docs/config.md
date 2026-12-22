@@ -9,6 +9,7 @@ environment variable, listed here. `hiui --help` prints the same flags.
 
 - [Command-line flags](#command-line-flags)
 - [Environment variables](#environment-variables)
+- [Presets](#presets)
 - [Connection modes](#connection-modes)
 - [Accounts and login](#accounts-and-login)
 - [Open hiUI from a phone or another computer](#open-hiui-from-a-phone-or-another-computer)
@@ -47,10 +48,34 @@ hiUI setup code: 1a2b3c4d  (no accounts yet: register the admin with this code)
 | `HIUI_BENCH_RESULTS` | hiUI | The default of `--bench`. |
 | `HIUI_HIBENCH` | hiUI | The `hibench` command the Bench page runs (a path or a command name). Unset: `hibench` on `PATH`. |
 | `HIUI_BENCH_STOP_S` | hiUI | Seconds between SIGINT and SIGTERM when a run is stopped from the page, 10 by default. |
+| `HIUI_PRESETS` | hiUI | A presets file of your own, merged over the shipped one ([Presets](#presets)). |
 | `HIAGENT_MCP_TOKEN` | hiAgent | The MCP token hiAgent sends to hiUI's `/mcp` (`hiui token issue`, [api.md](api.md#mcp-tools)). |
 | `MUJOCO_GL` | MuJoCo | OpenGL backend for MuJoCo's camera rendering. Set `egl` (or `osmesa`) on a computer without a display. |
 | `NUMPY_MADVISE_HUGEPAGE` | numpy | `hiui` sets it to `0` at start unless it is already set. That avoids control-loop stalls over 20 ms from huge-page compaction while recordings are saved. Set it to `1` to keep numpy's default. |
 | `PYTHONUNBUFFERED` | Python | Set to `1` when hiUI's output goes to a file or a pipe, so the addresses above show up at once. |
+
+## Presets
+
+The choices hiUI makes per config are in `presets.yaml`, shipped in the package
+(`src/hiui/presets.yaml`, whose comments list every key): which configs the picker features
+and in what order, the motion control a featured config connects with, a robot's card icon,
+which overview panels a config hides (`ui`), and the benchmark section's Featured suites. A
+config that is not in the file follows what the robot reports.
+
+To change them, write a file of the same shape and point `HIUI_PRESETS` at it. It is merged
+over the shipped file: a config's or robot's entry key by key, `bench.featured` replaced.
+hiUI reads it again when it changes; a file that does not read is an error naming the file
+and the key.
+
+```yaml
+configs:
+  my_lab_arm: {featured: arm, ui: {hide: [force], main_camera: wrist}}
+  unitree_g1_dex3_mujoco: {default_motion: g1_unitree_loco}
+robots:
+  my-lab-arm: {glyph: "🦾"}
+bench:
+  featured: [robodojo, libero]
+```
 
 ## Connection modes
 

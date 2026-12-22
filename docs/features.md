@@ -112,10 +112,17 @@ as a timeout, with how far the arm went.
   to zoom, "Reset view" at the end of its caption) or a camera. The 3D model is drawn from
   hiUI's own copy of the robot's model and never touches the robot. A robot without a model
   shows the reason instead.
-- **Thumbnails** at the top right: every camera, an RGB-D camera's depth view after its
-  colour view (not for the featured configs, which show colour only), and the 3D model, in a
-  fixed order. Click one to put it on the stage; it is outlined, and the others stay where they
-  are.
+- **Thumbnails** at the top right: the 3D model, every camera (head, scene and wrist cameras
+  first when the robot says which is which), an RGB-D camera's depth view after its colour view,
+  force and touch, and readings, in a fixed order. Click one to put it on the stage; it is
+  outlined, and the others stay where they are.
+- **Panels**, in the stage's caption: tick which panels show (cameras, depth, force and touch,
+  readings) and choose the view the page opens on. The choice is kept in this browser, per
+  config. A featured config hides depth and force and touch until you turn them on; the defaults
+  come from the [presets](config.md#presets).
+- **Readings**: numbers the robot reports beyond its joints (`Observation.extra`, such as an
+  IMU's angular velocity) get a "Readings" thumbnail, one row per reading with its value and a
+  short curve. A new sensor shows up here without any change to hiUI.
 - **Card on the left**: the base attitude (roll, pitch and yaw, with an artificial horizon;
   a fixed-base robot shows "Fixed base") and the [joint sliders](#joint-sliders), scrolling
   inside the card.
@@ -127,8 +134,8 @@ as a timeout, with how far the arm went.
   held.
 - **Hold** keeps the current pose (needs control). **Reset**, in the robot menu, clears an
   e-stop and moves the robot back to its initial pose.
-- **Force and touch**: a robot with force / torque or tactile sensors (not a featured config)
-  gets a "Force and touch" thumbnail; on the stage it draws each force / torque sensor as arrows, curves or numbers and
+- **Force and touch**: a robot with force / torque or tactile sensors gets a "Force and touch"
+  thumbnail; on the stage it draws each force / torque sensor as arrows, curves or numbers and
   each tactile array whole or as a summary (sum and max), as chosen under Display options.
 
 ## Agent

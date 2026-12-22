@@ -50,11 +50,10 @@ const alertText = (a) => {
   return a.args && hasT(k) ? t(k, a.args) : a.text;
 };
 const kindLabel = (k) => (hasT("kind." + k) ? t("kind." + k) : k);
+// The icon by group, unless the server's presets.yaml gives the robot its own (`glyph` in
+// GET /api/configs: the microduck is a toy, a teddy bear, 2026-12-21 user).
 const KIND_GLYPH = { humanoid: "🤖", arm: "🦾", dog: "🐕" };
-// By robot id (hiRobot's embodiment name), else by group: the microduck is a toy, a teddy bear
-// (2026-12-21 user).
-const ROBOT_GLYPH = { "pollen-microduck": "🧸" };
-const configGlyph = (c, g) => ROBOT_GLYPH[c.robot] || KIND_GLYPH[g] || "⚙️";
+const configGlyph = (c, g) => c.glyph || KIND_GLYPH[g] || "⚙️";
 const SEP = () => t("common.sep");
 // The picker's name for the session's config: a plugin config (hiWBC's g1_sonic) is built
 // from its file, and `config` is that path; `config_name` is what the user picked.
@@ -290,14 +289,14 @@ function loadBenchCatalog(refresh = false) {
   return BP.loading;
 }
 const bpScene = (s) => t("bp.robot_in", { robot: (s.robot || {}).name || "—", sim: s.simulator || "—" });
-// The benchmark section's Featured filter, in this order (2026-12-21 user); one hiBench does not
-// give is left out. "arm" / "humanoid" / "dog": the suite's robot kind; "": every suite.
-const BENCH_FEATURED = ["libero", "robodojo", "locomanilab"];
+// The benchmark section's Featured filter: the catalog's `featured`, in its order (presets.yaml;
+// 2026-12-21 user); one hiBench does not give is left out. "arm" / "humanoid" / "dog": the
+// suite's robot kind; "": every suite.
 let benchFilter = localStorage.getItem("hiui.bench.filter") ?? "featured";
 function benchSuites(q) {
   const all = BP.info.suites;
   if (benchFilter === "featured" && !q) {
-    return BENCH_FEATURED.map((n) => all.find((s) => s.suite === n)).filter(Boolean);
+    return (BP.info.featured || []).map((n) => all.find((s) => s.suite === n)).filter(Boolean);
   }
   return all.filter((s) => {
     const r = s.robot || {};
@@ -455,6 +454,28 @@ $("#bp-variant").addEventListener("change", onBenchVariant);
 // A connected robot is disconnected once the run has started (a real one asks first): the pages
 // show a robot's own sources while it is connected, so the episode would never show
 // (2026-12-21 user).
+// The run started here, if one is still going: asks to end it, stops it and waits until it has
+// exited (the stop sends SIGTERM after STOP_S, 10 s, SIGKILL after as long again). False: keep it.
+async function endBenchRun(next) {
+  let st;
+  try { st = await api("/api/bench/launch"); } catch (e) { toast(errText(e), true); return false; }
+  const run = st && st.run;
+  if (!run || run.state === "ended") return true;
+  const title = (id) => { const x = ((BP.info || {}).suites || []).find((q) => q.suite === id);
+    return (x && x.title) || id; };
+  if (!confirm(t("bp.confirm_replace", { old: title(run.suite), suite: next.title || next.suite }))) return false;
+  toast(t("bp.ending", { old: title(run.suite) }));
+  try { await api("/api/bench/launch/stop", { method: "POST" }); }
+  catch (e) { if (e.code !== "bench_not_running") { toast(errText(e), true); return false; } }
+  for (const end = Date.now() + 40000; Date.now() < end;) {
+    await new Promise((r) => setTimeout(r, 500));
+    const cur = await api("/api/bench/launch").catch(() => null);
+    if (cur) noteLaunch(cur);
+    if (cur && (!cur.run || cur.run.state === "ended")) return true;
+  }
+  toast(t("bp.end_timeout", { old: title(run.suite) }), true);
+  return false;
+}
 async function startBenchEpisode() {
   const s = BP.suite, body = { suite: s.suite, task: BP.task, trial: Number($("#bp-trial").value) || 0 };
   const vn = bpVariant().name;
@@ -464,6 +485,9 @@ async function startBenchEpisode() {
   try { const cur = await api("/api/session"); robot = cur.connected ? cur : null; }
   catch (e) { toast(errText(e), true); return; }
   if (robot && robot.mode !== "sim" && !confirm(t("bp.confirm_disconnect", { robot: robot.name }))) return;
+  // One run at a time (bench_busy): a run started here that is still going is ended first, once
+  // the person says so; "Switch config" leaves it going (2026-12-22 user).
+  if (!(await endBenchRun(s))) return;
   try {
     await api("/api/bench/catalog/start", { method: "POST", body });
   } catch (e) { toast(errText(e), true); return; }
@@ -567,6 +591,7 @@ function topRobotText() {
 
 function onSession() {
   const s = S.session;
+  if (RV) RV.reset();  // the readings view: another robot's numbers
   // Another robot (or none): the last frames are not its pictures.
   CAMS.url.forEach((u) => URL.revokeObjectURL(u)); CAMS.url.clear();
   queueCamViews();
@@ -1183,15 +1208,19 @@ function agJointValues(st) {
     el.textContent = v == null ? "—" : agNum(v, 1) + (el.dataset.unit === "cm" ? " cm" : "°");
   });
 }
-// The stage opens on the first camera, not the 3D view, once per robot: the picture the model
-// reads. A person may switch it from the rail; it is not switched back.
+// The stage opens on a camera, not the 3D view, once per robot: the picture the model reads.
+// The head camera, else a scene camera (describe's cameras_info role, hiRobot Camera.role), else
+// the first one. A person may switch it from the rail; it is not switched back.
 function agFirstCamera() {
   const s = S.session;
   if (!s || !S.ovTiles) return;
   const key = cfgName(s);
   if (AG.cam === key) return;
   AG.cam = key;
-  const first = [...S.ovTiles.keys()].find((k) => k.startsWith("cam:"));
+  const cams = [...S.ovTiles.keys()].filter((k) => k.startsWith("cam:"));
+  const role = new Map((s.cameras_info || []).map((c) => [`cam:${c.name}`, c.role]));
+  const first = cams.find((k) => role.get(k) === "head") || cams.find((k) => role.get(k) === "scene")
+    || cams[0];
   if (first && S.ovActive === "3d") { S.ovActive = first; renderStage(); }
 }
 
@@ -1370,16 +1399,20 @@ function renderOverview(textOnly = false) {
 // renderStage lays the active tile on the stage and the rest in the rail.
 const el = (tag, cls) => { const e = document.createElement(tag); if (cls) e.className = cls; return e; };
 const mk = (tag, text, cls) => { const e = el(tag, cls); e.textContent = text; return e; };
-// An RGB-D camera adds a second source, keyed "depth:<name>", next to its colour one.
+// The panels this robot has and the tile keys that show, in page order (web/panels.js): the 3D
+// model, the cameras (by role when the robot gives one), an RGB-D camera's depth view right after
+// its colour one ("depth:<name>"), the force / tactile view, the readings of Observation.extra.
+// Hidden: the config's defaults (sessionUi) or the person's choice (the panels menu).
+function ovLayout() {
+  const s = S.session;
+  if (!s) return { all: [], shown: ["3d"] };
+  const ctx = { depth: allDepthCams(s), force: allForceSensors(s), extra: (S.obs && S.obs.extra) || {} };
+  return HiPanels.layout({ ...s, ui: sessionUi(s) }, ctx);
+}
 function tileKeys() {
   const s = S.session;
   S.ovDepth = s ? depthCams(s) : new Set();
-  const keys = ["3d", ...(s ? s.cameras : []).flatMap((c) =>
-    S.ovDepth.has(c) ? [`cam:${c}`, `depth:${c}`] : [`cam:${c}`])];
-  // Force / tactile sensors: one more source, drawn from the stream (web/force.js); not for a
-  // featured config, which shows no force view for now (like its depth, see featuredSession).
-  if (s && forceSensors(s).length) keys.push("force");
-  return keys;
+  return ovLayout().shown;
 }
 function buildOvTiles() {
   const keys = tileKeys();
@@ -1391,10 +1424,12 @@ function buildOvTiles() {
   d3.append(el("div", "m3d-host"));
   tiles.set("3d", { key: "3d", name: t("m3d.title"), el: d3 });
   for (const c of (S.session ? S.session.cameras : [])) {
-    const tile = el("div", "ov-tile");
-    tile.append(camView(c));
-    tiles.set(`cam:${c}`, { key: `cam:${c}`, name: c, el: tile });
-    if (S.ovDepth.has(c)) {  // an RGB-D camera: its depth view right after the colour one
+    if (keys.includes(`cam:${c}`)) {  // hidden: no tile, so no stream asked for
+      const tile = el("div", "ov-tile");
+      tile.append(camView(c));
+      tiles.set(`cam:${c}`, { key: `cam:${c}`, name: c, el: tile });
+    }
+    if (keys.includes(`depth:${c}`)) {  // an RGB-D camera: its depth view right after the colour one
       const dt = el("div", "ov-tile");
       dt.append(camView(c, true));
       tiles.set(`depth:${c}`, { key: `depth:${c}`, cam: c, name: t("ov.depth_of", { c }), el: dt });
@@ -1406,8 +1441,21 @@ function buildOvTiles() {
     const ft = el("div", "ov-tile ov-force"); ft.append(fv.el);
     tiles.set("force", { key: "force", name: t("force.title"), el: ft, force: true });
   }
-  S.ovTiles = tiles;
-  if (!tiles.has(S.ovActive)) S.ovActive = "3d";
+  if (keys.includes("readings")) {
+    const rt = el("div", "ov-tile ov-readings"); rt.append(readingsView().el);
+    tiles.set("readings", { key: "readings", name: t("panel.readings"), el: rt, readings: true });
+  }
+  // In the layout's order (role order for the cameras).
+  S.ovTiles = new Map(keys.filter((k) => tiles.has(k)).map((k) => [k, tiles.get(k)]));
+  // A config shown for the first time: the stage opens on the person's main view (the panels
+  // menu), else the config's main camera, else the 3D model.
+  const cfg = S.session ? cfgName(S.session) : "";
+  if (S.ovCfg !== cfg) {
+    S.ovCfg = cfg;
+    const main = cfg ? HiPanels.mainKey(cfg, sessionUi(S.session)) : "";
+    if (main && S.ovTiles.has(main)) S.ovActive = main;
+  }
+  if (!S.ovTiles.has(S.ovActive)) S.ovActive = "3d";
 }
 // The 3D view's caption after its name: how to drive it, and its reset-view button.
 function m3dCapParts() {
@@ -1439,10 +1487,14 @@ function renderStage() {
   if (active.cam) cap.insertAdjacentHTML("beforeend", depthBar(active.cam));
   // The force view on the stage: what it shows is the person's choice (the settings button).
   if (active.force) cap.append(forceOptsButton());
+  // Which panels show and which one the page opens on: always in the caption, so a hidden
+  // panel can be turned back on.
+  if (S.session) cap.append(panelsButton());
   // Mark a camera on the stage: a framed image, clear of the floating panels. The 3D scene is
   // the default full-bleed layer.
-  stage.classList.toggle("cam", active.key !== "3d" && !active.force);
+  stage.classList.toggle("cam", active.key !== "3d" && !active.force && !active.readings);
   stage.classList.toggle("force", !!active.force);
+  stage.classList.toggle("readings", !!active.readings);
   stage.replaceChildren(active.el, cap);
   // Every source keeps its own thumbnail in tile order (2026-12-20 user: no reordering on a
   // click). The one on the stage is marked and holds a stand-in: a second view of the same
@@ -1463,6 +1515,7 @@ function renderStage() {
   const same = items.length === rail.children.length && items.every((x, i) => rail.children[i] === x);
   if (!same) rail.replaceChildren(...items);
   rail.classList.toggle("empty", items.length === 0);
+  if (RV && S.ovTiles.has("readings")) RV.redraw();  // moved: its curves follow the new size
   sync3d();
   startDepthPoll();
 }
@@ -1476,6 +1529,7 @@ function thumbShow(th, content, name, on) {
 const THUMB_ICON = {
   "3d": `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg>`,
   force: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2-6 4 12 2-6h6"/></svg>`,
+  readings: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M4 15l4-5 4 3 4-7 4 4"/></svg>`,
 };
 // What a thumbnail shows while its source is on the stage: an icon for the 3D and force views
 // (they have one canvas each), else a second view of the same camera stream.
@@ -1483,7 +1537,9 @@ function thumbIcon(kind) {
   const t0 = el("div", "ov-tile ov-thumb-icon"); t0.innerHTML = THUMB_ICON[kind]; return t0;
 }
 function stageStandIn(tile) {
-  if (tile.key === "3d" || tile.force) return (tile.stand ||= thumbIcon(tile.force ? "force" : "3d"));
+  if (tile.key === "3d" || tile.force || tile.readings) {
+    return (tile.stand ||= thumbIcon(tile.force ? "force" : tile.readings ? "readings" : "3d"));
+  }
   const depth = tile.key.startsWith("depth:"), c = depth ? tile.cam : tile.key.slice(4);
   if (!tile.stand) { tile.stand = el("div", "ov-tile"); tile.stand.append(camView(c, depth)); }
   // Back in the rail after a while away: the stream forgot the view (CAMS.all drops a view that
@@ -1499,7 +1555,82 @@ function relabelOvTiles() {
   const d3 = S.ovTiles.get("3d"); if (d3) d3.name = t("m3d.title");
   for (const tile of S.ovTiles.values()) if (tile.cam) tile.name = t("ov.depth_of", { c: tile.cam });
   const ft = S.ovTiles.get("force"); if (ft) ft.name = t("force.title");
+  const rt = S.ovTiles.get("readings"); if (rt) rt.name = t("panel.readings");
   renderStage();
+}
+
+// ------------------------------------------------------------------ panels menu and readings
+
+// One readings view for the page (web/panels.js): the numbers in Observation.extra.
+let RV = null;
+function readingsView() {
+  if (!RV) RV = HiPanels.createReadingsView(t);
+  return RV;
+}
+// The stage caption's "Panels" button and its menu: a checkbox per panel this robot has (the 3D
+// model always shows) and the view the page opens on. Saved per config (hiui.layout.<config>).
+const PM = { open: false };
+function panelsButton() {
+  const wrap = el("span", "panels-opts");
+  const b = el("button", "ov-cap-reset"); b.type = "button"; b.id = "panels-btn";
+  b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="8" height="7" rx="1"/><rect x="13" y="4" width="8" height="7" rx="1"/><rect x="3" y="13" width="8" height="7" rx="1"/><rect x="13" y="13" width="8" height="7" rx="1"/></svg>`;
+  b.append(mk("span", t("panel.menu")));
+  const lay = ovLayout(), off = lay.all.filter((p) => p.hidden).length;
+  if (off) b.append(mk("span", t("panel.n_hidden", { n: off }), "panels-off"));
+  b.addEventListener("click", (e) => { e.stopPropagation(); PM.open = !PM.open; renderPanelsMenu(wrap); });
+  wrap.append(b);
+  renderPanelsMenu(wrap);
+  return wrap;
+}
+function renderPanelsMenu(wrap) {
+  const old = $(".force-menu", wrap); if (old) old.remove();
+  $("#panels-btn", wrap).setAttribute("aria-expanded", String(PM.open));
+  const s = S.session;
+  if (!PM.open || !s) return;
+  const cfg = cfgName(s), ui = sessionUi(s), lay = ovLayout();
+  const m = el("div", "force-menu panel"); m.id = "panels-menu";
+  m.addEventListener("click", (e) => e.stopPropagation());
+  m.append(mk("h4", t("panel.show")));
+  for (const p of lay.all) {
+    const l = el("label", "force-opt"); const i = el("input"); i.type = "checkbox";
+    i.checked = !p.hidden; i.dataset.panel = p.id; i.disabled = p.id === "3d";
+    const n = p.keys.length > 1 ? ` (${p.keys.length})` : "";
+    i.addEventListener("change", () => { HiPanels.setHidden(cfg, ui, p.id, !i.checked); panelsChanged(); });
+    l.append(i, mk("span", t(p.label) + n)); m.append(l);
+  }
+  // The view the stage opens on when this config connects: the 3D model or a camera.
+  m.append(mk("h4", t("panel.main")));
+  const cur = HiPanels.mainKey(cfg, ui) || "3d";
+  const views = [["3d", t("m3d.title")], ...(s.cameras || []).map((c) => [`cam:${c}`, c])];
+  for (const [k, name] of views) {
+    const l = el("label", "force-opt"); const i = el("input"); i.type = "radio"; i.name = "pm-main";
+    i.value = k; i.checked = cur === k;
+    i.addEventListener("change", () => {
+      HiPanels.setMain(cfg, k === "3d" ? "" : k);
+      if (S.ovTiles && S.ovTiles.has(k)) { S.ovActive = k; renderStage(); }
+    });
+    l.append(i, mk("span", name)); m.append(l);
+  }
+  wrap.append(m);
+}
+// A panel turned on or off: rebuild the tiles (the menu stays open) and the Cameras page.
+function panelsChanged() {
+  buildOvTiles(); renderStage();
+  if (S.page === "cameras" && S.session) renderCams();
+}
+document.addEventListener("click", () => {
+  if (!PM.open) return;
+  PM.open = false;
+  const w = $(".panels-opts"); if (w) renderPanelsMenu(w);
+});
+// The stream: the readings view follows obs.extra; the readings panel comes (or goes) when the
+// robot starts (or stops) reporting numbers there.
+function ovReadings(d) {
+  if (!S.session) return;
+  const has = HiPanels.numericKeys(d.extra).length > 0;
+  if (has) readingsView().update(d.extra);
+  if (S.page === "overview" && S.ovTiles && has !== S.ovTiles.has("readings")
+      && !panelHidden(S.session).has("readings")) { buildOvTiles(); renderStage(); }
 }
 
 // ------------------------------------------------------------------ force and tactile
@@ -1612,8 +1743,10 @@ document.addEventListener("click", () => {
 });
 
 // Joint groups in body order, head to feet (the Joints UI's cards follow it).
+// The quadruped legs and "gripper" come only from a declared group (hiRobot Joint.group).
 const GROUP_ORDER = ["head", "left arm", "right arm", "arm", "left hand", "right hand", "hand",
-  "waist", "left leg", "right leg", "leg", "left wheel", "right wheel", "wheel", "joints"];
+  "gripper", "waist", "left leg", "right leg", "front left leg", "front right leg",
+  "rear left leg", "rear right leg", "leg", "left wheel", "right wheel", "wheel", "joints"];
 const groupRank = (g) => {
   // A part-prefixed group ("arm_a left arm") ranks by its limb, after the plain ones.
   const i = GROUP_ORDER.indexOf(g);
@@ -1676,7 +1809,9 @@ function updateHealth() {
 // ------------------------------------------------------------------ joints
 
 // Joint groups, name -> joint indices in joint order ("left arm", "waist", "arm", ...).
-// First the part: the smallest non-root range in s.parts holding the joint, else a "prefix/"
+// A joint whose robot declares its limb (describe's "group", hiRobot Joint.group: "left_arm",
+// "waist") goes in that group ("left_arm" -> "left arm"), prefixed by its part like a guessed one.
+// The rest are guessed. First the part: the smallest non-root range in s.parts holding the joint, else a "prefix/"
 // in its name (ALOHA "left/elbow"). Then the limb from the name. The side comes from the part
 // ("left", "right") before the name ("left_"), so ALOHA's "right/left_finger" stays right.
 // A fixed-base arm robot is all arm: each arm (with its gripper) is one group, since its joint
@@ -1712,7 +1847,9 @@ function groupsOf(s) {
     const pside = segs.find((x) => x === "left" || x === "right") || "";
     const side = pside || nameSide(base);
     let limb;
-    if (fixedArm) limb = "arm";
+    const declared = typeof j.group === "string" && j.group ? j.group.replace(/_/g, " ") : "";
+    if (declared) limb = declared;
+    else if (fixedArm) limb = "arm";
     else if (/hand|finger|thumb|index|middle|ring|pinky|gripper/.test(base)) limb = "hand";
     // A wheel turns without limit (Beni's LW / RW): its own card, apart from the leg.
     else if (/wheel/.test(base) || (s.floating_base && !j.limit && /^[lr]w$/.test(base))) limb = "wheel";
@@ -1723,8 +1860,10 @@ function groupsOf(s) {
     else if (/waist|torso|lumbar/.test(base)) limb = "waist";
     else if (/head|neck|gimbal/.test(base)) limb = "head";
     else limb = "joints";
-    // Waist and head have no side.
-    let g = side && limb !== "waist" && limb !== "head" ? `${side} ${limb}` : limb;
+    // Waist and head have no side. A declared group keeps its own ("left arm"); one without a
+    // side ("arm" on each of two arms) takes the side the part or name gives, like a guessed one.
+    const sided = /^(left|right|front|rear) /.test(limb);
+    let g = sided || !side || limb === "waist" || limb === "head" ? limb : `${side} ${limb}`;
     if (part && !pside && nparts > 1) g = `${part.replace(/\//g, " ")} ${g}`;
     if (!groups.has(g)) groups.set(g, []);
     groups.get(g).push(i);
@@ -2160,20 +2299,22 @@ function camFrame(buf) {
   if (old) URL.revokeObjectURL(old);
 }
 
+// The config's panel defaults ({hide: [panel ids], main_camera}): the server's `ui`, from
+// presets.yaml (a featured config and its motion controls hide depth and force, 2026-12-20 / 21
+// user); the person can turn them on from the panels menu.
+const sessionUi = (s) => (s.ui && typeof s.ui === "object" ? s.ui : {});
+// Panel ids hidden for this session: the person's choice (web/panels.js), else sessionUi's.
+const panelHidden = (s) => HiPanels.hiddenIds(cfgName(s), sessionUi(s));
+// What the robot has, before any hiding.
+const allForceSensors = (s) => s.force_sensors || [];
 // Cameras with depth: declared RGB-D, or seen giving a depth image.
-// A featured config (the picker's Featured tab), or one of its motion controls (the G1 connects as
-// g1_sonic_dex3): its depth views and force / tactile view are not shown for now (2026-12-20
-// user), only colour.
-function featuredSession(s) {
-  const name = cfgName(s);
-  return (S.configs || []).some((c) => c.featured && (c.name === name || (c.motion || []).includes(name)));
-}
-// The force / tactile sensors the pages show: none for a featured config (2026-12-20 user), the
-// server still streams their readings.
-const forceSensors = (s) => (featuredSession(s) ? [] : s.force_sensors || []);
+const allDepthCams = (s) => new Set([...(s.depth_cameras || []), ...(s.cameras_with_depth || [])]);
+// The force / tactile sensors and RGB-D cameras the pages show: none while their panel is hidden
+// (the server still streams the readings).
+const forceSensors = (s) => (panelHidden(s).has("force") ? [] : allForceSensors(s));
 function depthCams(s) {
-  if (featuredSession(s)) return new Set();
-  return new Set([...(s.depth_cameras || []), ...(s.cameras_with_depth || [])]);
+  if (panelHidden(s).has("depth")) return new Set();
+  return allDepthCams(s);
 }
 
 // Under a depth view: the colour scale (near..far, the server's turbo colours) and the
@@ -3039,6 +3180,7 @@ function connectStream() {
     }
     S.obs = d; updateChrome();
     if (FV.view && S.session) FV.view.update(d);
+    ovReadings(d);
     if (S.page === "overview") updateOverview();
     if (S.page === "info") { updateMonLink(); updateMonCtl(); updateMonObsExtra(); }
     // Joints updates on its own page, or when its UI is shown on the home stage.

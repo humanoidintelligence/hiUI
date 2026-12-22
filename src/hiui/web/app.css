@@ -364,6 +364,30 @@ a.part:hover { border-color: var(--accent); }
 .force-menu h4:first-child { margin-top: 0; }
 .force-opt { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 3px 0; cursor: pointer; }
 .force-menu p { margin: 4px 0 0; font-size: 12px; max-width: 260px; }
+/* The panels button (web/panels.js) at the end of the stage caption, its menu opening above it
+   like the force view's options; the count of hidden panels in the accent colour. */
+.panels-opts { position: relative; pointer-events: auto; }
+.panels-off { margin-left: 2px; color: var(--accent); font-size: 12px; }
+.ov-stage-cap:has(.panels-opts .force-menu) { z-index: 4; }
+/* Readings (Observation.extra): one row per entry, name, value, a small curve. */
+.ov-readings { background: var(--panel); }
+.readings-view { position: relative; width: 100%; height: 100%; min-height: 0; overflow: auto; }
+.readings-list { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; }
+.readings-row { display: grid; grid-template-columns: minmax(80px, 14em) minmax(0, 1fr); gap: 2px 12px;
+  align-items: center; font-size: 13px; }
+.readings-row b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.readings-val { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; }
+.readings-plot { grid-column: 1 / -1; width: 100%; height: 40px; display: block;
+  border-bottom: 1px solid var(--line); }
+.readings-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  color: var(--muted); font-size: 13px; }
+.readings-empty[hidden] { display: none; }
+.ov-stage.readings .readings-view { min-height: 300px; padding-bottom: 44px; }
+/* In a rail thumbnail: the curves only. */
+.ov-thumb .readings-row b, .ov-thumb .readings-val { display: none; }
+.ov-thumb .readings-list { padding: 4px 6px 18px; gap: 2px; }
+.ov-thumb .readings-plot { height: 18px; border: 0; }
 /* Rail of thumbnails: each a button that promotes its source onto the stage. */
 .ov-rail { display: flex; gap: 8px; }
 .ov-rail.empty { display: none; }
@@ -486,6 +510,7 @@ a.part:hover { border-color: var(--accent); }
   /* The force view on the stage: between the info card and the rail (180px + 16px), above
      the caption; its options menu opens over the info card (z-index above the card's 3). */
   .ov-stage.force .force-view { padding: 16px 212px 64px 372px; }
+  .ov-stage.readings .readings-view { padding: 16px 212px 64px 372px; }
   /* The stage caption sits bottom-left, under the info card (which ends 56px above the bottom). */
   .ov-stage-cap { left: 16px; bottom: 16px; }
   .ov-stage-cap:has(.force-menu) { z-index: 4; }

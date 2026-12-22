@@ -82,6 +82,8 @@
 | `motion` | 它的运控 id（见[运控](#运控)）。 |
 | `featured` | 这个配置在选择页上代表哪类机器人（`arm`、`bimanual`、`humanoid`、`toy`、`dog`），不代表时是 `null`。代表配置排在最前面。 |
 | `default_motion` | 页面在仿真里连接这个精选配置时用的运控（`motion` 里的一个），没有时是 `null`。 |
+| `glyph` | [预设](config.zh-CN.md#预设)给这个机器人的卡片图标，没有时是 `null`（页面按 `group` 选）。 |
+| `ui` | `{"hide": [面板 id], "main_camera": 相机名}`，都可以没有：概览默认为这个配置隐藏什么（[预设](config.zh-CN.md#预设)）。精选配置隐藏 `depth` 和 `force`。 |
 
 运控配置（`g1_sonic`、`engineai_pm01_loco`……）不单独成卡片，列在它的基础机器人的 `motion` 里。`POST /api/session`
 按名字也能连它。
@@ -91,13 +93,15 @@
 | 字段 | 含义 |
 |---|---|
 | `config`、`config_name`、`mode`、`name`、`kind` | 实际建的配置、选择页里的名字、连接方式、机器人名、`humanoid` / `arm` / …… |
+| `ui` | `config_name` 的 `ui`，和 `CONFIG` 里一样；运控用它的基础配置的。 |
 | `motion` | 正在跑的运控：一个 id；`"none"`（有运控的机器人在关节控制下）；或 `null`。 |
 | `floating_base`、`simulated` | 布尔值。 |
 | `sim_backend`、`sim_error` | `sim` 下：`"mujoco"` 或 `"toy"`，以及为什么不是 MuJoCo。 |
 | `control_hz` | 控制循环的额定频率。 |
-| `joints` | `[{"name", "limit": [下限, 上限] 或 null, "slide"}, ...]`，所有关节数组都按这个顺序。`slide`（true：滑动关节，单位 m）只在 MuJoCo 模型给出时才有。 |
+| `joints` | `[{"name", "limit": [下限, 上限] 或 null, "slide", "group"}, ...]`，所有关节数组都按这个顺序。`slide`（true：滑动关节，单位 m）只在 MuJoCo 模型给出时才有。`group`（所属肢体：`left_arm`、`waist`、`front_left_leg`…）只在机器人声明时才有（hiRobot `Joint.group`），关节卡片先用它，没有才按名字猜。 |
 | `parts` | 部件树：`{路径: {"joints", "cameras", "end_effectors", "children"}}`；根是 `"(root)"`。 |
 | `cameras`、`cameras_with_frames` | 相机名；到目前为止出过画面的相机。 |
+| `cameras_info` | `[{"name", "role"}, ...]`，每个相机一项：`role`（`head`、`wrist`、`chest`、`scene`、`base` 或别的字符串）是 hiRobot 的 `Camera.role`，机器人没说时是 `null`。 |
 | `depth_cameras`、`cameras_with_depth` | RGB-D 相机（配置里 `depth: true`）；到目前为止出过深度图的相机。 |
 | `end_effectors` | 名字列表。 |
 | `action_modes` | 机器人接受的控制模式。 |
@@ -331,7 +335,7 @@ hiui token revoke 29ccadc9    # 吊销一个；--account bot 吊销这个账号�
 
 | 路由 | 请求体 | 回复 |
 |---|---|---|
-| `GET /api/bench/catalog?refresh=false` | | `{"available", "why", "suites": [...]}`，每个套件一张卡（LIBERO、RoboDojo、LocoManiLab），不带任务列表。 |
+| `GET /api/bench/catalog?refresh=false` | | `{"available", "why", "suites": [...], "featured": [套件, ...]}`，每个套件一张卡（LIBERO、RoboDojo、LocoManiLab），不带任务列表。`featured`：评测区"精选"的套件和顺序（[预设](config.zh-CN.md#预设)）。 |
 | `GET /api/bench/catalog/{suite}?variant=` | | 套件和它的任务：`title`、`robot`、`simulator`、`tasks`、`ready`、`why`、`variants`、`trial_pick`、`panel_note`。未知套件回 404，未知变体回 400。 |
 | `POST /api/bench/catalog/start` | `{"suite", "task", "trial": 0, "variant": null}` | 用 `hiui_agent` policy 在 hibench 的 agent 轨道上启动一个回合（RoboDojo 在 hibench 支持时还加 `-o cartesian=true`，面板才有机械臂按钮；套件的回复里是 `agent_options`）；回复 `{"run", "log"}`。套件或任务在这里跑不了时回 409 `bench_not_ready` 或 `bench_task_assets`。 |
 

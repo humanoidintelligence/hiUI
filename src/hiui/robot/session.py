@@ -115,6 +115,11 @@ def velocity_driven(joint: Any) -> bool:
     return joint.drive == "velocity"
 
 
+def _text(v: Any) -> Optional[str]:
+    """``v`` when it is a non-empty string (an optional hiRobot field an older hiRobot lacks)."""
+    return v if isinstance(v, str) and v else None
+
+
 def _extra(extra: Any) -> Dict[str, Any]:
     """The numeric entries of ``Observation.extra`` as JSON: numbers and arrays of at most
     ``EXTRA_MAX_VALUES`` numbers; images, strings and the like are left out."""
@@ -1270,9 +1275,12 @@ class Session:
         emb = self.robot.embodiment
         slides = self._joint_slides()
         # ``slide``: the joint slides (m) rather than turns (rad), from the MuJoCo model;
-        # absent when there is no model to say.
+        # absent when there is no model to say. ``group``: the limb the robot declares
+        # (hiRobot ``Joint.group``, "left_arm", "waist", ...), absent when it does not; the
+        # Joints UI then guesses it from the parts and the name.
         joints = [{"name": j.name, "limit": list(j.position_limit) if j.position_limit else None,
-                   **({"slide": slides[j.name]} if j.name in slides else {})}
+                   **({"slide": slides[j.name]} if j.name in slides else {}),
+                   **({"group": g} if (g := _text(getattr(j, "group", None))) else {})}
                   for j in emb.joints]
         parts = {path or "(root)": {"joints": list(p.joints), "cameras": p.cameras,
                                     "end_effectors": p.end_effectors, "children": p.children}
@@ -1287,6 +1295,10 @@ class Session:
             "floating_base": bool(emb.floating_base), "control_hz": self.hz,
             "joints": joints, "parts": parts,
             "cameras": [c.name for c in emb.cameras],
+            # Where each camera is (hiRobot ``Camera.role``: head, wrist, chest, scene, base; a
+            # free string), None when the robot does not say.
+            "cameras_info": [{"name": c.name, "role": _text(getattr(c, "role", None))}
+                             for c in emb.cameras],
             # The cameras that have given an image so far (a toy body's stand-ins never do).
             "cameras_with_frames": list(self._cameras_seen),
             # Cameras declared RGB-D (``depth: true``), and those that have given a depth image.

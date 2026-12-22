@@ -254,7 +254,10 @@ def test_page_loads_force_view_before_app():
     js = (WEB / "force.js").read_text(encoding="utf-8")
     assert "window.HiForce" in js and "localStorage" in js
     app = (WEB / "app.js").read_text(encoding="utf-8")
-    assert 'keys.push("force")' in app and "agentBenchForce" in app
+    assert 'keys.includes("force")' in app and "agentBenchForce" in app
+    # The force tile's key comes from the panel registry (web/panels.js).
+    panels = (WEB / "panels.js").read_text(encoding="utf-8")
+    assert '(ctx.force.length ? ["force"] : [])' in panels
 
 
 def test_force_view_keys_exist():

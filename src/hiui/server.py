@@ -18,6 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
+from hiui import presets
 from hiui.agent import actions as agent_mod
 from hiui.agent import bench as benchagent
 from hiui.agent import mcp as mcp_mod
@@ -306,56 +307,44 @@ def _motion_index() -> Dict[str, List[Dict[str, Any]]]:
 
 #: The robot picker shows one config per kind of robot by default (``featured`` in
 #: ``GET /api/configs``, the value is the category's i18n key ``cat.<value>``); the page's
-#: "Show all" and any search list every config, kept for full tests. A featured config the
-#: installed hiRobot / hiWBC does not ship yet is not listed (its category is left out).
-#: A category lists its first config the installed hiRobot ships, so a newer config comes
-#: first and the older one stands in for it on an older hiRobot (:func:`featured_configs`).
-FEATURED = {
-    # one arm with a gripper, wrist + two scene cameras (DROID), end-effector IK (hiRobot 285be70)
-    "franka_fr3_hand_mujoco_ik": "arm",
-    "franka_fr3_droid": "arm",                 # the same cameras, no gripper reading, no IK
-    # two PiPER arms with grippers and IK on both (hiRobot 285be70)
-    "agilex_piper_dual_mujoco_ik": "bimanual",
-    "agilex_piper_dual_mujoco": "bimanual",
-    "unitree_g1_dex3_mujoco": "humanoid",      # G1 with Dex3 hands; walks and reaches (SONIC)
-    "unitree_go2_mujoco": "dog",               # Go2 quadruped that walks (hiWBC)
-    "pollen_microduck_mujoco": "toy",          # small toy biped that walks
-}
+#: "Show all" and any search list every config, kept for full tests. Which configs, their
+#: order, default motion controls and ``ui`` are in ``presets.yaml`` (:mod:`hiui.presets`).
+#: A featured config the installed hiRobot / hiWBC does not ship is not listed.
+featured_configs = presets.featured_configs
+
 #: Robots the picker lists under "Robot dog" (``group`` in ``GET /api/configs``). hiRobot's
 #: ``kind`` has only ``arm`` and ``humanoid`` (a legged base is ``humanoid``), so the page
 #: groups quadrupeds itself, by robot id.
 DOG_ROBOTS = ("unitree-go2",)
 
 
-def featured_configs(shipped) -> Dict[str, str]:
-    """``{config: category}`` the picker features: per category, the first config of
-    :data:`FEATURED` that is in ``shipped``."""
-    out: Dict[str, str] = {}
-    for name, cat in FEATURED.items():
-        if name in shipped and cat not in out.values():
-            out[name] = cat
-    return out
-
-
 def picker_group(robot: str, kind: str) -> str:
-    """The picker's filter group: ``dog`` for a quadruped in :data:`DOG_ROBOTS`, else ``kind``."""
-    return "dog" if robot in DOG_ROBOTS else kind
+    """The picker's filter group: ``dog`` for a quadruped (``kind`` ``quadruped``, which a hiRobot
+    body may declare, or a robot in :data:`DOG_ROBOTS`: an older hiRobot derives ``kind`` from
+    ``floating_base`` alone, so its Go2 says ``humanoid``), else ``kind``."""
+    return "dog" if kind == "quadruped" or robot in DOG_ROBOTS else kind
 
 
-#: The motion control a featured config connects with by default (``default_motion`` in
-#: ``GET /api/configs``), so it stands and walks; the Motion page switches it off. Used
-#: only when the installed hiWBC has it.
-DEFAULT_MOTION = {
-    "unitree_g1_dex3_mujoco": "g1_sonic_dex3",
-    "pollen_microduck_mujoco": "pollen_microduck_loco",
-    "unitree_go2_mujoco": "unitree_go2_loco",
-}
-
-
-def _default_motion(name: str, index: Mapping[str, List[Dict[str, Any]]]) -> Optional[str]:
-    """:data:`DEFAULT_MOTION` of ``name`` when it is one of its motion controls, else ``None``."""
-    want = DEFAULT_MOTION.get(name)
+def _default_motion(name: str, index: Mapping[str, List[Dict[str, Any]]],
+                    p: Optional[Mapping[str, Any]] = None) -> Optional[str]:
+    """The presets' ``default_motion`` of ``name`` (the motion control it connects with, so it
+    stands and walks; the Motion page switches it off) when it is one of its motion controls,
+    else ``None``."""
+    want = presets.default_motion(name, p)
     return want if want in [o["id"] for o in index.get(name) or ()] else None
+
+
+def _session_ui(name: str) -> Dict[str, Any]:
+    """``ui`` of the session's picker config ``name``: a motion control takes its base's (a
+    featured config's ``hide`` holds for the motion controls it lists, as on the picker), its
+    own ``ui`` keys over that."""
+    p = presets.load()
+    index = _motion_index()
+    base = motion.base_of(name, index) or name
+    shipped = {n for n, _ in _picker_refs() if n in index}
+    featured = base in featured_configs(shipped, p)
+    own = presets.ui(name, False, p) if name != base else {}
+    return {**presets.ui(base, featured, p), **own}
 
 
 def _robot_configs() -> list:
@@ -368,7 +357,8 @@ def _robot_configs() -> list:
 
     index = _motion_index()
     refs = _picker_refs()
-    featured = featured_configs({n for n, _ in refs if n in index})
+    p = presets.load()
+    featured = featured_configs({n for n, _ in refs if n in index}, p)
     out = []
     for short, ref in refs:
         if short not in index:
@@ -377,7 +367,8 @@ def _robot_configs() -> list:
             emb = load_embodiment(ref)
         except Exception as e:  # noqa: BLE001 - list it, say why it does not load
             out.append({"name": short, "error": str(e), "motion": [],
-                        "featured": featured.get(short), "default_motion": None})
+                        "featured": featured.get(short), "default_motion": None,
+                        "ui": presets.ui(short, short in featured, p)})
             continue
         kind = getattr(emb.kind, "value", str(emb.kind))
         out.append({
@@ -389,11 +380,13 @@ def _robot_configs() -> list:
             **_sim_facts(ref), "missing": _model_missing(ref),
             "motion": [o["id"] for o in index[short]],
             "featured": featured.get(short),
-            "default_motion": _default_motion(short, index),
+            "default_motion": _default_motion(short, index, p),
+            "glyph": presets.glyph(emb.name, p),
+            "ui": presets.ui(short, short in featured, p),
         })
-    # Featured configs first, in FEATURED's order (arms, the humanoid, the dog, the toy);
+    # Featured configs first, in the presets' order (arms, the humanoid, the dog, the toy);
     # the rest as listed.
-    order = {n: i for i, n in enumerate(FEATURED)}
+    order = {n: i for i, n in enumerate(presets.featured_order(p))}
     out.sort(key=lambda c: order.get(c["name"], len(order)))
     return out
 
@@ -589,10 +582,16 @@ def create_app(users: Optional[UserStore] = None, session_factory=Session,
     def configs():
         return _robot_configs()
 
+    def described(s: Session) -> Dict[str, Any]:
+        """``GET /api/session`` of a connected ``s``: :meth:`Session.describe` and the
+        presets' ``ui`` of its picker config."""
+        return {"connected": True, **s.describe(),
+                "ui": _session_ui(getattr(s, "name", None) or s.config)}
+
     @app.get("/api/session")
     def get_session():
         s = state["session"]
-        return {"connected": False} if s is None else {"connected": True, **s.describe()}
+        return {"connected": False} if s is None else described(s)
 
     def reconnect(name: str, mode: str, overrides: Optional[Dict[str, Any]],
                   agent: bool = False) -> Session:
@@ -647,7 +646,7 @@ def create_app(users: Optional[UserStore] = None, session_factory=Session,
         if req.mode not in MODES:
             raise HTTPException(400, f"mode must be one of {MODES}")
         s = reconnect(req.config, req.mode, req.overrides or None, agent=req.agent)
-        return {"connected": True, **s.describe()}
+        return described(s)
 
     @app.get("/api/motion")
     def get_motion():
@@ -665,7 +664,7 @@ def create_app(users: Optional[UserStore] = None, session_factory=Session,
             raise HTTPException(400, f"{facts['base']!r} has no motion control {req.id!r}")
         target = facts["base"] if req.id == motion.NONE else req.id
         s = reconnect(target, s.mode, s.overrides)
-        return {"connected": True, **s.describe()}
+        return described(s)
 
     @app.delete("/api/session")
     def disconnect():

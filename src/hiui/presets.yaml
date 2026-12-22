@@ -1,0 +1,40 @@
+# hiUI's per-config choices: what the robot picker features, the motion control a config
+# connects with, a robot's icon, which overview panels a config hides, the benchmarks the
+# picker features. Anything not here follows the automatic rules (what the robot reports).
+#
+# HIUI_PRESETS=<file> merges a file of the same shape over this one (its entries win; a
+# config's or robot's entry is merged key by key, `bench.featured` is replaced).
+#
+# configs.<name>:
+#   featured:       the picker's category (i18n key cat.<value>). Per category the first config
+#                   the installed hiRobot ships is featured, so a newer config comes first and
+#                   an older one stands in for it. Featured configs are listed first, in order.
+#   default_motion: the motion control it connects with, when the installed hiWBC has it.
+#   ui:             {hide: [panel ids], main_camera: <camera>}; panel ids: 3d, camera,
+#                   cam:<name>, depth, depth:<name>, force, readings.
+# featured_ui:      the `ui` of a config that is featured (its own `ui` keys win).
+# robots.<id>:      by hiRobot's embodiment name; glyph: the picker card's icon.
+# bench.featured:   the benchmark section's Featured filter, in this order.
+
+configs:
+  # one arm with a gripper, wrist + two scene cameras (DROID), end-effector IK (hiRobot 285be70)
+  franka_fr3_hand_mujoco_ik: {featured: arm}
+  franka_fr3_droid: {featured: arm}                 # the same cameras, no gripper reading, no IK
+  # two PiPER arms with grippers and IK on both (hiRobot 285be70)
+  agilex_piper_dual_mujoco_ik: {featured: bimanual}
+  agilex_piper_dual_mujoco: {featured: bimanual}
+  # G1 with Dex3 hands; walks and reaches (SONIC)
+  unitree_g1_dex3_mujoco: {featured: humanoid, default_motion: g1_sonic_dex3}
+  # Go2 quadruped that walks (hiWBC); the robot dog comes right after the humanoid (2026-12-20)
+  unitree_go2_mujoco: {featured: dog, default_motion: unitree_go2_loco}
+  # small toy biped that walks
+  pollen_microduck_mujoco: {featured: toy, default_motion: pollen_microduck_loco}
+
+# Featured configs show colour only: no depth view, no force / tactile view (2026-12-20 / 21).
+featured_ui: {hide: [depth, force]}
+
+robots:
+  pollen-microduck: {glyph: "🧸"}                    # a toy, a teddy bear (2026-12-21)
+
+bench:
+  featured: [libero, robodojo, locomanilab]          # 2026-12-21

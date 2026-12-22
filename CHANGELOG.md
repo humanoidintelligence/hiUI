@@ -5,6 +5,42 @@ User-facing changes in each hiUI (formerly hiApp) release, newest first. The for
 release may change the interface incompatibly; such changes are listed under
 "Removed" or "Changed" and marked **breaking**.
 
+## [0.0.10] - 2026-12-22
+
+The home page builds its panels from what the robot reports, and the choices hiUI made per
+config move into a presets file. Needs hiRobot 0.0.18; reads hiRobot 0.0.20's joint groups,
+camera roles and `quadruped` kind when they are there.
+
+### Added
+
+- Panels button in the home page's stage caption: show or hide each panel (cameras, depth,
+  force and touch, readings) and choose the view the page opens on, kept per config in the
+  browser. A hidden panel comes back from the same menu.
+- Readings panel: the numbers a robot reports in `Observation.extra` (an IMU's angular
+  velocity, ...), one row each with its value and a short curve, with no change to hiUI for a
+  new sensor.
+- `GET /api/session` gives each joint's `group` and `cameras_info` (`[{name, role}]`) when the
+  robot declares them (hiRobot `Joint.group`, `Camera.role`). The Joints card groups by
+  `group` before guessing from names, the thumbnails put head, scene and wrist cameras first,
+  and agent mode opens on the head (else a scene) camera.
+- A robot of kind `quadruped` is listed under "Robot dog", and a quadruped hiBench episode gets
+  the agent's sideways walk buttons.
+
+- Presets: the choices hiUI makes per config (the picker's featured configs and their order,
+  default motion controls, robot icons, the overview panels a config hides, the benchmark
+  section's Featured suites) are in the package's `presets.yaml`; `HIUI_PRESETS=<file>`
+  merges a file of your own over it. See the configuration docs, "Presets". `GET /api/configs`
+  gives each config's `glyph` and `ui`, `GET /api/session` its `ui`, and
+  `GET /api/bench/catalog` the `featured` suites.
+
+### Changed
+
+- Featured configs hide depth and force and touch by default, as before, but the Panels menu
+  can now turn them on.
+- Starting a benchmark episode while another runs asks whether to end that one, then starts
+  the new one; before, the start was refused as busy.
+- `pyyaml` is a direct dependency (it came with hiRobot before).
+
 ## [0.0.9] - 2026-12-21
 
 Agent mode: a panel and MCP tools for a model to drive a simulated robot or a hiBench episode,
@@ -300,6 +336,7 @@ hiRobot's command lease and safety gate. Needs hiRobot 0.0.8 or later.
   proxy.
 - English and Chinese interface, light and dark theme; a phone layout.
 
+[0.0.10]: https://github.com/humanoidintelligence/hiUI/compare/v0.0.9...v0.0.10
 [0.0.9]: https://github.com/humanoidintelligence/hiUI/compare/v0.0.8...v0.0.9
 [0.0.8]: https://github.com/humanoidintelligence/hiUI/compare/v0.0.7...v0.0.8
 [0.0.7]: https://github.com/humanoidintelligence/hiUI/compare/v0.0.6...v0.0.7

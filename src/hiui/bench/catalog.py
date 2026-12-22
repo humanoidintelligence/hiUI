@@ -32,6 +32,7 @@ from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from hiui import presets
 from hiui.agent.bench import EE_SPEED, GRIPPER_S, LATENT_MODES
 from hiui.bench.run import (
     CHECK_TIMEOUT, NAME_RE, OPTION_KEY_RE, LaunchError, Launcher, _run_text, request_denied,
@@ -524,9 +525,10 @@ def register(app: Any, launcher: Optional[Launcher], accounts: bool) -> None:
 
     @app.get("/api/bench/catalog")
     def catalog(refresh: bool = False):
-        """The benchmark section's cards."""
+        """The benchmark section's cards, and its Featured suites in order (``featured``,
+        from ``presets.yaml``)."""
         try:
-            return get().cards(refresh=refresh)
+            return {**get().cards(refresh=refresh), "featured": presets.bench_featured()}
         except LaunchError as e:
             return refuse(e)
 
